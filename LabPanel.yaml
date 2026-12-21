@@ -2,6 +2,8 @@
 #
 # Landscape 320x172, one huge value per page, auto-cycling. Values come from Home
 # Assistant sensors (OpenRouter spend, weather, lab health); see README.md.
+# Design pass 2026-12-21 (Claude + Gemini review): left group stripe, demoted units and
+# decimals, threshold colours, 4-group dwell timer bars, staleness dim, critical LED pulse.
 
 substitutions:
   device_name: labpanel
@@ -17,9 +19,10 @@ esphome:
     priority: 600
     then:
       # Waveshare: never run the panel above 50 % brightness (heat / dark shadows)
+      # 30 % is the middle of the user's range: 50 % too bright, 12 % too dark
       - light.turn_on:
           id: backlight
-          brightness: 0.5
+          brightness: 0.3
 
 time:
   - platform: homeassistant
@@ -80,12 +83,16 @@ spi:
 font:
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_label
-    size: 38
-    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+"
+    size: 32
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+!"
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_value
-    size: 93
+    size: 92
     glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+"
+  - file: fonts/ChakraPetch-Bold.ttf
+    id: f_unit
+    size: 52
+    glyphs: "0123456789$.,:%°-+"
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_msg
     size: 44
@@ -186,10 +193,14 @@ display:
       if (now.is_valid()) occ = occasion_for(now.year, now.month, now.day_of_month);
       int total_pages = NP + (occ.nlines > 0 ? 1 : 0);
       int pg = id(page_idx) % total_pages;
+      int hour = now.is_valid() ? now.hour : 12;
 
-      Color bg(11, 15, 20), fg(236, 240, 244), dim(38, 48, 60);
-      Color c_teal(94, 234, 212), c_sky(125, 211, 252), c_amber(251, 191, 36);
-      Color accent = c_teal;
+      // palette (design review 2026-12-21)
+      Color bg(0, 0, 0), fg(242, 245, 248), label_col(203, 213, 225);
+      Color unit_col(124, 140, 158), stale_col(138, 148, 160), track(30, 41, 59);
+      Color c_ai(45, 212, 191), c_wx(56, 189, 248), c_lab(245, 158, 11), c_mkt(192, 132, 252);
+      Color c_warn(251, 191, 36), c_crit(255, 77, 77);
+      Color accent = c_ai;
 
       it.fill(bg);
 
@@ -203,24 +214,51 @@ display:
           case FX_ANNIV: accent = Color(251, 146, 180); break;
           default: accent = Color(74, 222, 128); break;
         }
+        it.filled_rectangle(0, 0, 6, 172, accent);
         int y0 = occ.nlines == 2 ? 44 : 14;
         int step = occ.nlines == 2 ? 56 : 46;
         for (int i = 0; i < occ.nlines; i++)
-          it.printf(160, y0 + i * step, id(f_msg), accent, TextAlign::TOP_CENTER, "%s", occ.line[i]);
+          it.printf(164, y0 + i * step, id(f_msg), accent, TextAlign::TOP_CENTER, "%s", occ.line[i]);
       } else {
         int p = occ.nlines > 0 ? pg - 1 : pg;
-        accent = p < 6 ? c_teal : (p < 11 ? c_sky : c_amber);
-        const char *label = "";
-        char val[16];
-        snprintf(val, sizeof(val), "--");
+        int grp = p < 6 ? 0 : (p < 11 ? 1 : 2);
+        accent = grp == 0 ? c_ai : (grp == 1 ? c_wx : c_lab);
 
-        auto money = [&](float x) { snprintf(val, sizeof(val), "$%.2f", x); };
-        auto f1 = [&](float x, const char *u) { snprintf(val, sizeof(val), "%.1f%s", x, u); };
-        auto f0 = [&](float x, const char *u) { snprintf(val, sizeof(val), "%.0f%s", x, u); };
+        const char *label = "";
+        char main_s[16], suf_s[8];
+        snprintf(main_s, sizeof(main_s), "--");
+        suf_s[0] = 0;
+        bool warn_flag = false, crit_flag = false;
+
+        auto money = [&](float x) {
+          int whole = (int)x;
+          int cents = (int)((x - whole) * 100.0f + 0.5f);
+          if (cents > 99) { whole += 1; cents = 0; }
+          snprintf(main_s, sizeof(main_s), "$%d", whole);
+          snprintf(suf_s, sizeof(suf_s), ".%02d", cents);
+        };
+        auto pct = [&](float x) {
+          snprintf(main_s, sizeof(main_s), "%.0f", x);
+          snprintf(suf_s, sizeof(suf_s), "%%");
+        };
+        auto deg1 = [&](float x) {
+          snprintf(main_s, sizeof(main_s), "%.1f", x);
+          snprintf(suf_s, sizeof(suf_s), "°");
+        };
+        auto deg0 = [&](float x) {
+          snprintf(main_s, sizeof(main_s), "%.0f", x);
+          snprintf(suf_s, sizeof(suf_s), "°");
+        };
+        auto plain = [&](float x) { snprintf(main_s, sizeof(main_s), "%.0f", x); };
 
         switch (p) {
           case 0: label = "CREDITS LEFT";
-            if (id(s_credits).has_state()) money(id(s_credits).state); break;
+            if (id(s_credits).has_state()) {
+              float v = id(s_credits).state; money(v);
+              if (v < 20.0f) warn_flag = true;
+              if (v < 10.0f) crit_flag = true;
+            }
+            break;
           case 1: label = "TODAY";
             if (id(s_day).has_state()) money(id(s_day).state); break;
           case 2: label = "HOUR";
@@ -230,41 +268,98 @@ display:
           case 4: label = "MONTH";
             if (id(s_month).has_state()) money(id(s_month).state); break;
           case 5: label = "LIFETIME USED";
-            if (id(s_usage).has_state() && id(s_total).has_state() && id(s_total).state > 0)
-              f0(id(s_usage).state / id(s_total).state * 100.0f, "%");
+            if (id(s_usage).has_state() && id(s_total).has_state() && id(s_total).state > 0) {
+              float v = id(s_usage).state / id(s_total).state * 100.0f; pct(v);
+              if (v >= 90.0f) warn_flag = true;
+            }
             break;
           case 6: label = "OUTSIDE";
-            if (id(s_outside).has_state()) f1(id(s_outside).state, "°"); break;
+            if (id(s_outside).has_state()) deg1(id(s_outside).state); break;
           case 7: label = "FEELS LIKE";
-            if (id(s_feels).has_state()) f1(id(s_feels).state, "°"); break;
+            if (id(s_feels).has_state()) deg1(id(s_feels).state); break;
           case 8: label = "HUMIDITY";
-            if (id(s_humidity).has_state()) f0(id(s_humidity).state, "%"); break;
+            if (id(s_humidity).has_state()) pct(id(s_humidity).state); break;
           case 9: label = "UV INDEX";
-            if (id(s_uv).has_state()) f0(id(s_uv).state, ""); break;
+            if (id(s_uv).has_state()) {
+              float v = id(s_uv).state; plain(v);
+              if (v >= 8.0f) warn_flag = true;
+              if (v >= 11.0f) crit_flag = true;
+            }
+            break;
           case 10: label = "RAIN CHANCE";
-            if (id(s_rain).has_state()) f0(id(s_rain).state, "%"); break;
+            if (id(s_rain).has_state()) pct(id(s_rain).state); break;
           case 11: label = "NAS USED";
-            if (id(s_nas).has_state()) f0(id(s_nas).state, "%"); break;
+            if (id(s_nas).has_state()) {
+              float v = id(s_nas).state; pct(v);
+              if (v >= 85.0f) warn_flag = true;
+              if (v >= 92.0f) crit_flag = true;
+            }
+            break;
           case 12: label = "NAS TEMP";
-            if (id(s_nastemp).has_state()) f0(id(s_nastemp).state, "°"); break;
+            if (id(s_nastemp).has_state()) {
+              float v = id(s_nastemp).state; deg0(v);
+              if (v >= 55.0f) warn_flag = true;
+            }
+            break;
           case 13: label = "PVE MEM USED";
-            if (id(s_pvemem).has_state()) f0(id(s_pvemem).state, "%"); break;
+            if (id(s_pvemem).has_state()) {
+              float v = id(s_pvemem).state; pct(v);
+              if (v >= 85.0f) warn_flag = true;
+              if (v >= 92.0f) crit_flag = true;
+            }
+            break;
           case 14: label = "PVE CPU TEMP";
-            if (id(s_pvetemp).has_state()) f0(id(s_pvetemp).state, "°"); break;
+            if (id(s_pvetemp).has_state()) {
+              float v = id(s_pvetemp).state; deg0(v);
+              if (v >= 70.0f) warn_flag = true;
+              if (v >= 80.0f) crit_flag = true;
+            }
+            break;
           case 15: label = "ECOFLOW";
-            if (id(s_eco).has_state()) f0(id(s_eco).state, "%"); break;
+            if (id(s_eco).has_state()) {
+              float v = id(s_eco).state; pct(v);
+              if (v < 30.0f) warn_flag = true;
+              if (v < 15.0f) crit_flag = true;
+            }
+            break;
         }
 
-        it.printf(14, 4, id(f_label), accent, TextAlign::TOP_LEFT, "%s", label);
-        it.printf(160, 46, id(f_value), fg, TextAlign::TOP_CENTER, "%s", val);
+        bool stale = (hour >= 6 && hour < 23 && (millis() - id(last_ha_ms)) > 900000UL);
+        Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
+
+        it.filled_rectangle(0, 0, 6, 172, accent);
+        it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
+        if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
+
+        int bx1, by1, bw1, bh1, bx2, by2, bw2, bh2;
+        it.get_text_bounds(0, 0, main_s, id(f_value), TextAlign::TOP_LEFT, &bx1, &by1, &bw1, &bh1);
+        it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::TOP_LEFT, &bx2, &by2, &bw2, &bh2);
+        int vgap = 4;
+        int total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+        int vx = 6 + (314 - 6 - total) / 2;
+        int vy = 58;
+        it.printf(vx, vy, id(f_value), vcol, TextAlign::TOP_LEFT, "%s", main_s);
+        if (bw2 > 0)
+          it.printf(vx + bw1 + vgap, vy + bh1 - bh2, id(f_unit), unit_col, TextAlign::TOP_LEFT, "%s", suf_s);
       }
 
-      int segw = total_pages > NP ? 13 : 14;
-      const int gap = 3;
-      int totalw = total_pages * segw + (total_pages - 1) * gap;
-      int x0 = (320 - totalw) / 2;
-      for (int i = 0; i < total_pages; i++)
-        it.filled_rectangle(x0 + i * (segw + gap), 160, segw, 5, i == pg ? accent : dim);
+      // 4 group dwell bars: group 0 AI (pages 0-5), 1 weather (6-10), 2 lab (11-15), 3 markets (unused)
+      {
+        int barw = 70, bgap = 6, bx0 = 11, by = 164, bh = 5;
+        int p = (occ.nlines > 0 && pg > 0) ? pg - 1 : (pg == 0 && occ.nlines > 0 ? -1 : pg);
+        int grp = p < 0 ? -1 : (p < 6 ? 0 : (p < 11 ? 1 : 2));
+        float prog = (float)(millis() - id(last_adv_ms)) / 6000.0f;
+        if (prog < 0.02f) prog = 0.02f;
+        if (prog > 1.0f) prog = 1.0f;
+        for (int g = 0; g < 4; g++) {
+          int x = bx0 + g * (barw + bgap);
+          it.filled_rectangle(x, by, barw, bh, track);
+          if (g == grp) {
+            Color c = g == 0 ? c_ai : (g == 1 ? c_wx : c_lab);
+            it.filled_rectangle(x, by, (int)(barw * prog), bh, c);
+          }
+        }
+      }
 
 interval:
   # page advance every 6 s (17 pages on a special day)
@@ -281,6 +376,10 @@ interval:
                 if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 17;
                 id(page_idx) = (id(page_idx) + 1) % n;
             - component.update: lcd
+  # dwell-bar animation: 10 steps over the 6 s page (cheap enough at ~0.6 s)
+  - interval: 600ms
+    then:
+      - component.update: lcd
   # RGB status lamp: festive effect on a special day, else status colours
   - interval: 150ms
     then:
@@ -289,7 +388,7 @@ interval:
           int hour = t.is_valid() ? t.hour : 12;
           float ph = millis() / 1000.0f;
           float r = 0, g = 0, b = 0;
-          float lvl = 0.14f;
+          float lvl = 0.28f;
           int fx = FX_NONE;
           if (t.is_valid()) fx = occasion_for(t.year, t.month, t.day_of_month).effect;
 
@@ -297,6 +396,14 @@ interval:
             id(rgb_led).turn_off().perform();
             return;
           }
+
+          bool crit = false;
+          if (id(s_credits).has_state() && id(s_credits).state < 10.0f) crit = true;
+          if (id(s_uv).has_state() && id(s_uv).state >= 11.0f) crit = true;
+          if (id(s_nas).has_state() && id(s_nas).state >= 92.0f) crit = true;
+          if (id(s_pvemem).has_state() && id(s_pvemem).state >= 92.0f) crit = true;
+          if (id(s_pvetemp).has_state() && id(s_pvetemp).state >= 80.0f) crit = true;
+          if (id(s_eco).has_state() && id(s_eco).state < 15.0f) crit = true;
 
           if (fx == FX_XMAS) {
             if (((int)(ph * 2.0f)) % 2 == 0) { r = 1.0f; } else { g = 0.75f; }
@@ -320,7 +427,7 @@ interval:
             }
             lvl = 0.35f;
           } else if (fx == FX_BDAY) {
-            float fl = 0.75f + 0.25f * sinf(ph * 9.0f) * sinf(ph * 2.3f);
+            float fl = 0.75f + 0.25f * sinf(ph * 9.0f) * sinf(ph *2.3f);
             r = 1.0f; g = 0.55f * fl; b = 0.22f * fl;
             lvl = 0.32f;
           } else if (fx == FX_ANNIV) {
@@ -330,6 +437,10 @@ interval:
           } else if (fx == FX_HOLIDAY) {
             if (((int)(ph * 1.5f)) % 2 == 0) { r = 0.95f; g = 0.80f; } else { g = 0.80f; }
             lvl = 0.30f;
+          } else if (crit) {
+            // critical alert: red pulse, 1.5 s period, any page
+            float pu = 0.45f + 0.35f * sinf(ph * 2.094f);
+            r = 1.0f * pu; lvl = 1.0f;
           } else if (id(led_fx_mode) == 1 && millis() < id(led_fx_until)) {
             float br = 0.45f + 0.35f * sinf(ph * 4.0f);
             r = 0.20f * br; g = 0.90f * br; b = 0.60f * br;
@@ -340,14 +451,11 @@ interval:
           } else if (hour >= 6 && hour < 23 && (millis() - id(last_ha_ms)) > 1200000UL) {
             if (((int)ph) % 2 == 0) { r = 1.0f; g = 0.60f; }
             lvl = 0.30f;
-          } else if (id(s_credits).has_state() && id(s_credits).state < 10.0f) {
-            r = 1.0f;
-            lvl = 0.25f;
           } else {
-            int p = id(page_idx) % 16;
-            if (p < 6) { r = 0.08f; g = 0.22f; b = 0.20f; }
-            else if (p < 11) { r = 0.11f; g = 0.19f; b = 0.23f; }
-            else { r = 0.22f; g = 0.16f; b = 0.06f; }
+            int pg2 = id(page_idx) % 16;
+            if (pg2 < 6) { r = 0.176f * lvl; g = 0.831f * lvl; b = 0.749f * lvl; }
+            else if (pg2 < 11) { r = 0.220f * lvl; g = 0.741f * lvl; b = 0.973f * lvl; }
+            else { r = 0.961f * lvl; g = 0.620f * lvl; b = 0.043f * lvl; }
             lvl = 1.0f;
           }
           id(rgb_led).turn_on().set_rgb(r * lvl, g * lvl, b * lvl).set_brightness(1.0f).perform();
