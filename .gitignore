@@ -4,3 +4,5 @@ personal_dates.h
 .esphome/
 __pycache__/
 *.pyc
+feed/
+tools/_probe.json
