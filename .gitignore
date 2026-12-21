@@ -1,0 +1,6 @@
+# ESPHome build output and local secrets
+secrets.yaml
+personal_dates.h
+.esphome/
+__pycache__/
+*.pyc

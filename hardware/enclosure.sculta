@@ -1,0 +1,70 @@
+# LabPanel enclosure shell for Waveshare ESP32-C6-LCD-1.47
+# Front bezel + side walls, open back (board drops in from the back) and open USB end.
+# ASSUMPTIONS taken from the Waveshare dimension drawing and LCD datasheet (no calipers used):
+#   PCB 20.32 x 32.00 mm, LCD module 19.39 x 36.28 x 1.46 mm, active area 17.39 x 32.35 mm
+#   PCB thickness 1.2 mm, top-side (back) parts up to 3.0 mm
+#   M2 mounting holes: 13.28 mm apart across, 20.32 mm apart along, 2.40 mm from the USB end
+#   USB-C at the centre of the lower short edge, buttons and TF slot reachable from the open back
+# Print a test piece before a long print: check the LCD rebate and the USB mouth.
+units("mm")
+
+# --- board / panel numbers (from Waveshare) ---
+pcb_w   = 20.32
+pcb_l   = 32.00
+lcm_w   = 19.39
+lcm_l   = 36.28
+lcm_t   = 1.46
+aa_w    = 17.39
+aa_l    = 32.35
+hole_dx = 13.28
+hole_dy = 20.32
+hole_in = 2.40
+
+# --- design parameters ---
+wall     = 2.4
+front    = 1.4
+clr      = 0.30
+reb_d    = 1.7
+cav_d    = 5.2
+win_pad  = 0.25
+led_hole = 4.2
+usb_mouth_w = 16.0
+usb_mouth_l = 6.0
+fpc_slot_w  = 10.0
+fpc_slot_h  = 3.0
+boss_r   = 2.4
+boss_len = 4.0
+screw_d  = 1.7
+
+in_w    = pcb_w + 2 * clr
+reb_w   = lcm_w + 2 * clr
+in_l    = lcm_l + 2 * clr
+out_w   = in_w + 2 * wall
+out_l   = in_l + 2 * wall
+out_d   = front + reb_d + cav_d
+win_w   = aa_w + 2 * win_pad
+win_l   = aa_l + 2 * win_pad
+z_face  = out_d - front
+z_reb   = z_face - reb_d
+
+# --- shell ---
+shell_body = box(out_w, out_l, out_d, at = [0, 0, out_d / 2])
+  | cut(box(in_w + 2 * wall + 4, wall * 2 + 4, out_d + 4), at = [0, -(out_l / 2), out_d / 2])
+  | cut(box(in_w, in_l, cav_d + 2), at = [0, 0, (cav_d - 1) / 2])
+  | cut(box(reb_w, in_l, reb_d + 0.2), at = [0, 0, z_reb + reb_d / 2])
+  | cut(box(win_w, win_l, reb_d + front + 4), at = [0, 0, z_reb])
+  | cut(box(usb_mouth_w, usb_mouth_l + wall, out_d + 4), at = [0, -(out_l / 2) + usb_mouth_l / 2, out_d / 2])
+  | cut(box(led_hole, led_hole, front + 4), at = [win_w / 2 + 1.6, win_l / 2 + 0.7, out_d])
+  | cut(box(wall + 4, led_hole + 0.6, led_hole - 1.2), at = [out_w / 2, win_l / 2 + 0.7, z_face - 0.4])
+  | cut(box(fpc_slot_w, wall + 4, fpc_slot_h), at = [0, out_l / 2, z_reb + 1.2])
+
+hx = hole_dx / 2
+hy0 = -(pcb_l / 2) + hole_in
+hy1 = hy0 + hole_dy
+
+shell_body = shell_body
+  | union(cyl(boss_r, boss_len, at = [(hx, hy0, z_reb - boss_len / 2), (-hx, hy0, z_reb - boss_len / 2), (hx, hy1, z_reb - boss_len / 2), (-hx, hy1, z_reb - boss_len / 2)]))
+  | cut(cyl(screw_d / 2, boss_len + 1.0, at = [(hx, hy0, z_reb - boss_len / 2), (-hx, hy0, z_reb - boss_len / 2), (hx, hy1, z_reb - boss_len / 2), (-hx, hy1, z_reb - boss_len / 2)]))
+
+enclosure = shell_body
+section(enclosure, z_reb + 0.1)
