@@ -25,6 +25,8 @@ esphome:
           brightness: 0.3
       - delay: 5s
       - script.execute: refresh_feed
+      - delay: 2s
+      - component.update: art_img
 
 time:
   - platform: homeassistant
@@ -149,7 +151,28 @@ number:
     initial_value: 8
     restore_value: true
 
+# Daily sci-fi art, downloaded on demand from HA /local/labpanel/art.jpg
+image:
+  - platform: online_image
+    id: art_img
+    url: http://homeassistant.local:8123/local/labpanel/art.jpg
+    format: JPEG
+    type: RGB565
+    buffer_size: 4096
+    update_interval: never
+    on_download_finished:
+      then:
+        - lambda: |-
+            ESP_LOGI("art", "dl done loaded=%d decoded=%d heap %u", id(art_img).is_loaded(), id(art_img).is_decode_finished(), (unsigned) esp_get_free_heap_size());
+        - component.update: lcd
+    on_error:
+      then:
+        - logger.log: "art: download failed"
+
 globals:
+  - id: g_was_art
+    type: bool
+    initial_value: "false"
   - id: g_gold_p
     type: float
     initial_value: "0"
@@ -250,10 +273,11 @@ binary_sensor:
         then:
           - logger.log: "button: single click - next page"
           - lambda: |-
-              int n = 20;
+              int n = 21;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 21;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
               id(page_idx) = (id(page_idx) + 1) % n;
+              if (id(page_idx) == n - 1) { id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis())); id(art_img).update(); }
               id(last_adv_ms) = millis();
               id(led_fx_mode) = 2;
               id(led_fx_until) = millis() + 200;
@@ -270,8 +294,9 @@ display:
       auto now = id(ha_time).now();
       OccInfo occ = {{"", "", ""}, 0, FX_NONE};
       if (now.is_valid()) occ = occasion_for(now.year, now.month, now.day_of_month);
-      int total_pages = NP + (occ.nlines > 0 ? 1 : 0);
+      int total_pages = NP + 1 + (occ.nlines > 0 ? 1 : 0);
       int pg = id(page_idx) % total_pages;
+      int art_pg = NP + (occ.nlines > 0 ? 1 : 0);
       int hour = now.is_valid() ? now.hour : 12;
 
       // palette (design review 2026-12-21)
@@ -283,7 +308,19 @@ display:
 
       it.fill(bg);
 
-      if (occ.nlines > 0 && pg == 0) {
+      if (pg != art_pg && id(g_was_art)) {
+        id(art_img).release();          // free the 110 kB frame buffer between art pages
+        id(g_was_art) = false;
+      }
+      if (pg == art_pg) {
+        id(g_was_art) = true;
+        // Daily art page: full-bleed picture, nothing else.
+        if (id(art_img).is_loaded()) {
+          it.image(0, 0, id(art_img));
+        } else {
+          it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "NO ART YET");
+        }
+      } else if (occ.nlines > 0 && pg == 0) {
         // Special day: greeting page first in the cycle.
         switch (occ.effect) {
           case FX_XMAS: accent = Color(248, 113, 113); break;
@@ -450,8 +487,8 @@ display:
         }
       }
 
-      // 4 group dwell bars: group 0 AI (pages 0-5), 1 weather (6-10), 2 lab (11-15), 3 markets (unused)
-      {
+      // 4 group dwell bars: group 0 AI (pages 0-5), 1 weather (6-10), 2 lab (11-15), 3 markets (16-19)
+      if (pg != art_pg) {
         int barw = 70, bgap = 6, bx0 = 11, by = 164, bh = 5;
         int p = (occ.nlines > 0 && pg > 0) ? pg - 1 : (pg == 0 && occ.nlines > 0 ? -1 : pg);
         int grp = p < 0 ? -1 : (p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3)));
@@ -469,7 +506,11 @@ display:
       }
 
 interval:
-  # market feed every 5 min
+  - interval: 300s
+    then:
+      - lambda: |-
+          ESP_LOGI("mem", "heap free %u min %u page %d", (unsigned) esp_get_free_heap_size(), (unsigned) esp_get_minimum_free_heap_size(), id(page_idx));
+  # market feed every 5 min; art refresh once an hour (re-drawn only on the art page)
   - interval: 300s
     then:
       - script.execute: refresh_feed
@@ -482,10 +523,11 @@ interval:
           then:
             - lambda: |-
                 id(last_adv_ms) = millis();
-                int n = 20;
+                int n = 21;
                 auto t = id(ha_time).now();
-                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 21;
+                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
                 id(page_idx) = (id(page_idx) + 1) % n;
+                if (id(page_idx) == n - 1) { id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis())); id(art_img).update(); }
             - component.update: lcd
   # dwell-bar animation: 10 steps over the 6 s page (cheap enough at ~0.6 s)
   - interval: 600ms
