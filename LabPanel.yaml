@@ -98,6 +98,18 @@ font:
     size: 44
     glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+' "
 
+# Live LED ambient level in percent (adjust from Home Assistant, no reflash)
+number:
+  - platform: template
+    id: led_level
+    name: LED level
+    min_value: 0
+    max_value: 50
+    step: 1
+    optimistic: true
+    initial_value: 8
+    restore_value: true
+
 globals:
   - id: page_idx
     type: int
@@ -388,7 +400,7 @@ interval:
           int hour = t.is_valid() ? t.hour : 12;
           float ph = millis() / 1000.0f;
           float r = 0, g = 0, b = 0;
-          float lvl = 0.28f;
+          float lvl = id(led_level).state / 100.0f;
           int fx = FX_NONE;
           if (t.is_valid()) fx = occasion_for(t.year, t.month, t.day_of_month).effect;
 
