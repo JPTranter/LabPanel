@@ -30,6 +30,7 @@ HA_JSON = "/mnt/data/supervisor/homeassistant/www/labpanel/art.json"
 W, H = 320, 172
 ASPECT = W / H
 MODEL = "google/gemini-nano-banana-3"
+NAS_DIR = r"//nas/photo/LabPanel"     # archive share on the Synology (writable from this PC)
 
 # Scene ideas: landscape sci-fi worlds — water, mountains, planets, cities, flying cars.
 # Written as painterly/photographic language with one palette and something tiny for scale.
@@ -64,6 +65,26 @@ def get(url, timeout=40):
     req = urllib.request.Request(url, headers={"User-Agent": "LabPanel-art/1.0 (personal display)"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def archive(data, meta, ext=".png"):
+    """Keep the full-size original, the 320x172 panel copy and a JSON sidecar on the NAS."""
+    os.makedirs(NAS_DIR, exist_ok=True)
+    base = os.path.join(NAS_DIR, f"{meta['date']}_{meta.get('scene') or meta.get('title','art')[:40].replace(' ','_').replace('File:','')}")
+    try:
+        with open(base + ext, "wb") as f:
+            f.write(data)
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        cw = min(im.width, int(im.height * ASPECT)); ch = int(cw / ASPECT)
+        x0 = (im.width - cw) // 2; y0 = (im.height - ch) // 2
+        im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(base + "_320.jpg", "JPEG", quality=88)
+        meta["archived"] = base.replace("\\", "/")
+        with open(base + ".json", "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=1, ensure_ascii=False)
+        return True
+    except Exception as e:
+        print("archive FAIL:", e)
+        return False
 
 
 def crop_save(im_bytes):
@@ -108,44 +129,69 @@ def blob_bytes(blob):
     return base64.b64decode(blob)
 
 
-def generate():
-    name, scene = random.choice(SCENES)
-    prompt = ("Wide cinematic landscape science-fiction artwork, aspect ratio 16:9. " + scene +
-              ". No text, no logos, no frame, no borders, no watermark. Full-bleed picture.")
-    body = {"model": MODEL, "modalities": ["image", "text"],
-            "messages": [{"role": "user", "content": prompt}]}
-    req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
-                                 data=json.dumps(body).encode(),
-                                 headers={"Authorization": "Bearer " + api_key(),
-                                          "Content-Type": "application/json", "User-Agent": "labpanel-art"},
-                                 method="POST")
+def is_landscape(data):
+    """True only for a true wide frame (the panel is 320x172, aspect 1.86): reject portrait/square/tall."""
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            payload = json.loads(r.read().decode())
-    except Exception as e:
-        print("generation request failed:", e)
-        return None
-    msg = payload["choices"][0]["message"]
-    cost = (payload.get("usage") or {}).get("cost")
-    for blob in blobs_from(msg):
+        im = Image.open(io.BytesIO(data))
+    except Exception:
+        return False, None
+    w, h = im.size
+    ok = w >= 1000 and 1.55 <= (w / h) <= 2.15
+    return ok, (w, h)
+
+
+def generate(attempts=2):
+    """Ask the OpenRouter Image API for a 16:9 picture (aspect_ratio is enforced by the API,
+    then checked again on the bytes). Returns meta dict or None."""
+    for attempt in range(attempts):
+        name, scene = random.choice(SCENES)
+        prompt = ("Wide cinematic landscape science-fiction artwork in 16:9 landscape orientation, "
+                  "horizon low, subject spread left to right. " + scene +
+                  ". No text, no logos, no frame, no borders, no watermark. Full-bleed picture.")
+        body = {"model": MODEL, "prompt": prompt, "n": 1, "resolution": "1K",
+                "aspect_ratio": "16:9", "response_format": "b64_json"}
+        req = urllib.request.Request("https://openrouter.ai/api/v1/images",
+                                     data=json.dumps(body).encode(),
+                                     headers={"Authorization": "Bearer " + api_key(),
+                                              "Content-Type": "application/json", "User-Agent": "labpanel-art"},
+                                     method="POST")
         try:
-            data = blob_bytes(blob)
-            crop_save(data)
+            with urllib.request.urlopen(req, timeout=300) as r:
+                payload = json.loads(r.read().decode())
         except Exception as e:
-            print("blob decode failed:", e)
-            continue
-        meta = {"date": dt.date.today().isoformat(), "source": "generated", "scene": name,
-                "model": MODEL, "prompt": prompt, "cost_usd": cost,
-                "updated": int(dt.datetime.now(dt.timezone.utc).timestamp())}
-        json.dump(meta, open(OUT_JSON, "w"), indent=1)
-        try:
-            log = json.load(open(LOG))
-        except Exception:
-            log = []
-        log.append({"date": meta["date"], "ts": meta["updated"], "scene": name, "model": MODEL, "cost_usd": cost})
-        json.dump(log[-120:], open(LOG, "w"), indent=1)
-        return meta
-    print("no image in reply; text was:", str(msg.get("content"))[:200])
+            print("generation request failed:", e)
+            return None
+        cost = (payload.get("usage") or {}).get("cost")
+        for item in (payload.get("data") or []):
+            blob = item.get("b64_json") or item.get("url")
+            if not blob:
+                continue
+            try:
+                data = blob_bytes(blob)
+            except Exception as e:
+                print("image fetch failed:", e)
+                continue
+            ok, dims = is_landscape(data)
+            if not ok:
+                print(f"attempt {attempt + 1}: generated image {dims} is not landscape - rejecting")
+                continue
+            crop_save(data)
+            ext = ".png" if data[:4] == b"\x89PNG" else ".jpg"
+            meta = {"date": dt.date.today().isoformat(), "source": "generated", "scene": name,
+                    "model": MODEL, "aspect_ratio": "16:9", "generated_size": list(dims),
+                    "prompt": prompt, "cost_usd": cost,
+                    "updated": int(dt.datetime.now(dt.timezone.utc).timestamp())}
+            archive(data, meta, ext)
+            json.dump(meta, open(OUT_JSON, "w"), indent=1)
+            try:
+                log = json.load(open(LOG))
+            except Exception:
+                log = []
+            log.append({"date": meta["date"], "ts": meta["updated"], "scene": name, "model": MODEL,
+                        "cost_usd": cost, "generated_size": list(dims)})
+            json.dump(log[-120:], open(LOG, "w"), indent=1)
+            return meta
+        print("no usable image in reply (attempt %d)" % (attempt + 1))
     return None
 
 
@@ -182,10 +228,11 @@ def commons():
             if title in seen or not any(ok in lic for ok in OK_LIC):
                 continue
             w, h = ii.get("width", 0), ii.get("height", 0)
-            if w < 1200 or h < 600 or w / h < 1.45:
+            if w < 1200 or h < 600 or not (1.55 <= w / h <= 2.15):
                 continue
             try:
-                crop_save(get(ii.get("thumburl") or ii.get("url"), 60))
+                raw = get(ii.get("thumburl") or ii.get("url"), 60)
+                crop_save(raw)
             except Exception as e:
                 print("download failed", title, e)
                 continue
@@ -194,6 +241,7 @@ def commons():
                    "creator": artist[:80], "license": meta.get("LicenseShortName", {}).get("value", ""),
                    "source_url": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")),
                    "updated": int(dt.datetime.now(dt.timezone.utc).timestamp())}
+            archive(raw, out, ".jpg" if raw[:3] == b"\xff\xd8\xff" else ".png")
             json.dump(out, open(OUT_JSON, "w"), indent=1)
             seen.add(title)
             state["seen"] = list(seen)[-400:]

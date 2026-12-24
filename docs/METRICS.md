@@ -25,7 +25,7 @@ Group = left stripe colour and bottom bar: teal **AI**, sky **WEATHER**, amber *
 | 17 | MARKETS | SILVER | `$43` | gold-api.com XAG | Silver spot price, USD per ounce | trend vs previous day |
 | 18 | MARKETS | PLATINUM | `$1333` | gold-api.com XPT | Platinum spot price, USD per ounce | trend vs previous day |
 | 19 | MARKETS | BITCOIN | `$45593` | CoinGecko `bitcoin/usd` | Bitcoin price, USD | 24 h change from CoinGecko |
-| 20 | ART | — | picture | Generated daily (Nano Banana 3 via OpenRouter, ~$0.04) with Wikimedia Commons CC/PD fallback | Daily sci-fi landscape (water, mountains, planets, cities, flying cars), 12 scene prompts; `feed/art_log.json` keeps the cost log | 6 s dwell, no bars; `--commons` forces the free path |
+| 20 | ART | — | picture | Generated daily (Nano Banana 3 via OpenRouter, ~$0.04) with Wikimedia Commons CC/PD fallback | Daily sci-fi landscape (water, mountains, planets, cities, flying cars), 12 scene prompts; `feed/art_log.json` keeps the cost log | 6 s dwell, no bars; generated via the OpenRouter Image API with `aspect_ratio: 16:9` and a 1.55–2.15 width/height check (non-landscape results rejected and retried); every pick is archived full-size to `\nas\photo\LabPanel\` (original + `_320.jpg` + `.json` sidecar); `--commons` forces the free path |
 
 ## Rendering rules
 
