@@ -21,9 +21,9 @@ Group = left stripe colour and bottom bar: teal **AI**, sky **WEATHER**, amber *
 | 13 | LAB | PROXMOX MEM | `78%` | `sensor.homelab_memory_used` | Proxmox host memory used | amber ≥ 85 %, red ≥ 92 % |
 | 14 | LAB | PROXMOX CPU | `37°` | `sensor.homelab_cpu_temp` | Proxmox host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
 | 15 | LAB | ECOFLOW BATT | `99%` | `sensor.ecoflow_river_3_plus_…_charge_level` | EcoFlow River 3 Plus battery charge | amber < 30 %, red < 15 % |
-| 16 | MARKETS | GOLD/OZ | `$3642` | gold-api.com XAU | Gold spot price, USD per troy ounce | trend vs previous day |
-| 17 | MARKETS | SILVER/OZ | `$43` | gold-api.com XAG | Silver spot price, USD per ounce | trend vs previous day |
-| 18 | MARKETS | PLAT/OZ | `$1333` | gold-api.com XPT | Platinum spot price, USD per ounce | trend vs previous day |
+| 16 | MARKETS | GOLD | `$3642` | gold-api.com XAU | Gold spot price, USD per troy ounce | trend vs previous day |
+| 17 | MARKETS | SILVER | `$43` | gold-api.com XAG | Silver spot price, USD per ounce | trend vs previous day |
+| 18 | MARKETS | PLATINUM | `$1333` | gold-api.com XPT | Platinum spot price, USD per ounce | trend vs previous day |
 | 19 | MARKETS | BITCOIN | `$45593` | CoinGecko `bitcoin/usd` | Bitcoin price, USD | 24 h change from CoinGecko |
 | 20 | ART | — | picture | Wikimedia Commons (CC/PD sci-fi art) | Daily sci-fi landscape, top of cycle once a day | 6 s dwell, no bars |
 

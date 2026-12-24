@@ -451,11 +451,11 @@ display:
               if (v < 15.0f) crit_flag = true;
             }
             break;
-          case 16: label = "GOLD/OZ";
+          case 16: label = "GOLD";
             if (id(g_gold_p) > 0) money(id(g_gold_p)); break;
-          case 17: label = "SILVER/OZ";
+          case 17: label = "SILVER";
             if (id(g_silver_p) > 0) money(id(g_silver_p)); break;
-          case 18: label = "PLAT/OZ";
+          case 18: label = "PLATINUM";
             if (id(g_plat_p) > 0) money(id(g_plat_p)); break;
           case 19: label = "BITCOIN";
             if (id(g_btc_p) > 0) { snprintf(main_s, sizeof(main_s), "$%.0f", id(g_btc_p)); }
