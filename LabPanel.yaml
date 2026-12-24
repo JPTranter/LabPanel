@@ -357,13 +357,14 @@ display:
           snprintf(main_s, sizeof(main_s), "%.0f", x);
           snprintf(suf_s, sizeof(suf_s), "%%");
         };
+        // Degrees stay inside the main string at full size (the small degree sign sat off the baseline).
         auto deg1 = [&](float x) {
-          snprintf(main_s, sizeof(main_s), "%.1f", x);
-          snprintf(suf_s, sizeof(suf_s), "°");
+          snprintf(main_s, sizeof(main_s), "%.1f°", x);
+          suf_s[0] = 0;
         };
         auto deg0 = [&](float x) {
-          snprintf(main_s, sizeof(main_s), "%.0f", x);
-          snprintf(suf_s, sizeof(suf_s), "°");
+          snprintf(main_s, sizeof(main_s), "%.0f°", x);
+          suf_s[0] = 0;
         };
         auto plain = [&](float x) { snprintf(main_s, sizeof(main_s), "%.0f", x); };
 
