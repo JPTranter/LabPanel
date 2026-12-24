@@ -1,11 +1,18 @@
-"""Daily sci-fi art: pick a free-licensed landscape sci-fi image from Wikimedia Commons
-(categories of science-fiction / space / futuristic art), crop to 320x172, publish art.jpg + art.json."""
+"""Daily sci-fi art for LabPanel: generate our own 1-per-day landscape sci-fi picture with
+Nano Banana 3 via OpenRouter (prompt ideas after proxima.art/prompts/category/sci-fi — scale,
+material, limited palette), centre-crop to 320x172, publish art.jpg + art.json to HA /local/labpanel/.
+
+Falls back to a Wikimedia Commons CC/PD pick if generation fails.  --commons forces the free path.
+"""
+import base64
 import datetime as dt
 import io
 import json
 import os
 import random
+import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -14,6 +21,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 FEED_DIR = os.path.join(os.path.dirname(HERE), "feed")
 STATE = os.path.join(FEED_DIR, "art_state.json")
+LOG = os.path.join(FEED_DIR, "art_log.json")
 OUT_JPG = os.path.join(FEED_DIR, "art.jpg")
 OUT_JSON = os.path.join(FEED_DIR, "art.json")
 HA_JPG = "/mnt/data/supervisor/homeassistant/www/labpanel/art.jpg"
@@ -21,19 +29,35 @@ HA_JSON = "/mnt/data/supervisor/homeassistant/www/labpanel/art.json"
 
 W, H = 320, 172
 ASPECT = W / H
-API = "https://commons.wikimedia.org/w/api.php"
+MODEL = "google/gemini-nano-banana-3"
 
-SEARCHES = [
-    'incategory:"Science fiction art"',
-    'incategory:"Space art"',
-    'incategory:"Futuristic landscapes"',
-    'incategory:"Artist\'s impressions of exoplanets"',
-    'incategory:"Science fiction landscapes"',
-    'science fiction landscape painting',
-    'futuristic city flying cars illustration',
-    'alien planet landscape artwork',
+# Scene ideas: landscape sci-fi worlds — water, mountains, planets, cities, flying cars.
+# Written as painterly/photographic language with one palette and something tiny for scale.
+SCENES = [
+    ("canyon_planet", "A frozen canyon wall at dusk under a vast glowing gas giant filling the sky, a tiny lone explorer standing on a ledge, volcanic glow from below, hard rim light from a distant star, anamorphic lens, atmospheric haze, film grain, limited palette of orange light against teal shadow, matte painting, ultra wide landscape composition"),
+    ("ocean_city", "A sprawling futuristic coastal city at dawn with glass towers rising from calm turquoise water, flying cars leaving thin trails in the sky, mist on the bay, distant mountains, soft pink and blue light, anamorphic lens, atmospheric haze, photographic, ultra wide landscape"),
+    ("mountain_beacons", "Snow-capped alien mountain range with towering crystal beacons glowing at the summits, a winding river reflecting violet light, two moons low on the horizon, a small caravan of hover vehicles on a ridge, painterly matte painting, limited palette violet and cold blue, atmospheric haze, film grain, wide landscape"),
+    ("flying_cars", "Streams of flying cars weaving between colossal futuristic towers above a busy canal, late evening golden fog, reflections on wet streets far below, one small girl on a rooftop watching, cinematic anamorphic lens, haze, subtle film grain, warm amber against cool slate, wide landscape composition"),
+    ("water_world", "An ocean planet surface with giant floating arcology platforms linked by bridges, waves catching morning light, a shuttle descending toward the water, pale blue sky with a ringed planet overhead, painterly, atmospheric haze, limited teal and cream palette, film grain, ultra wide landscape"),
+    ("desert_arches", "Red desert plain with weathered ancient arches and a crashed colony ship half buried in sand, dusty light beams, two tiny figures walking toward it, giant moon rising, photographic, atmospheric haze, scorched and scratched metal, limited orange and deep blue palette, film grain, wide landscape"),
+    ("city_lake", "A futuristic city of glass spires ringing a mountain lake at night, bridges of light across the water, flying cars passing the peaks, reflections sharp and still, aurora overhead, matte painting, anamorphic lens, atmospheric haze, limited cyan and magenta palette, ultra wide landscape"),
+    ("glacier_spaceport", "A spaceport carved into a glacier valley with a sleek orbital shuttle lifting off, steam and ice crystals in the exhaust light, mountains towering behind, tiny ground crew figures in orange suits, painterly realism, atmospheric haze, film grain, cold blue against orange exhaust, wide landscape"),
+    ("ring_city", "An orbital ring city above a clouded planet seen through a curved window of glass, tiny silhouette of a person looking out, sunlight flaring across the ring, distant mountains of cloud, photographic, anamorphic lens, haze, limited gold and blue palette, ultra wide landscape"),
+    ("river_valley", "Emerald river winding through a green valley between tall alien rock pillars, small futuristic monorail threading along the cliff, waterfalls, soft mist, distant futuristic city on the horizon, painterly matte painting, atmospheric haze, film grain, wide landscape"),
+    ("planet_beach", "Black sand beach on an alien moon with slow purple surf, enormous ringed planet rising over the sea, small campfire and two tiny campers, flying vehicle parked on the dune, photographic, haze, limited indigo and amber palette, film grain, ultra wide landscape"),
+    ("hover_highway", "A curving elevated highway of light through a neon city at night with flying cars streaming past, rain-slick surfaces, towering holo-billboards, one small courier on a hoverbike in the foreground, anamorphic lens, haze, film grain, teal and orange palette, cinematic wide landscape"),
 ]
-OK_LIC = ("cc0", "public domain", "cc by", "cc-by", "pd", "gfdl")
+
+
+def api_key():
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        for line in open(os.path.expanduser("~/.labpanel/.env"), encoding="utf-8", errors="ignore"):
+            m = re.match(r"\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
+            if m:
+                key = m.group(1).strip().strip('"').strip("'")
+                break
+    return key
 
 
 def get(url, timeout=40):
@@ -42,20 +66,96 @@ def get(url, timeout=40):
         return r.read()
 
 
-def candidates(query):
-    params = urllib.parse.urlencode({
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": query + " filetype:bitmap", "gsrnamespace": 6, "gsrlimit": 30,
-        "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1280})
-    data = json.loads(get(API + "?" + params))
-    for page in (data.get("query", {}).get("pages", {}) or {}).values():
-        ii = (page.get("imageinfo") or [{}])[0]
-        meta = ii.get("extmetadata", {})
-        lic = (meta.get("LicenseShortName", {}).get("value") or "").lower()
-        yield page.get("title", ""), ii, meta, lic
+def crop_save(im_bytes):
+    im = Image.open(io.BytesIO(im_bytes)).convert("RGB")
+    # centre-crop to 320:172
+    cw = min(im.width, int(im.height * ASPECT))
+    ch = int(cw / ASPECT)
+    x0 = (im.width - cw) // 2
+    y0 = (im.height - ch) // 2
+    im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(OUT_JPG, "JPEG", quality=88)
 
 
-def pick():
+def blobs_from(msg):
+    out = []
+    content = msg.get("content")
+    if isinstance(content, list):
+        for part in content:
+            if isinstance(part, dict):
+                if part.get("type") in ("image_url", "output_image", "image"):
+                    iu = part.get("image_url") or {}
+                    url = iu.get("url") if isinstance(iu, dict) else iu
+                    if url:
+                        out.append(url)
+                if isinstance(part.get("data"), str):
+                    out.append(part["data"])
+    for im in (msg.get("images") or []):
+        if isinstance(im, dict):
+            iu = im.get("image_url")
+            url = iu.get("url") if isinstance(iu, dict) else None
+            out.append(url or im.get("url") or im.get("data") or "")
+        elif isinstance(im, str):
+            out.append(im)
+    return [b for b in out if isinstance(b, str) and b]
+
+
+def blob_bytes(blob):
+    m = re.match(r"data:image/(\w+);base64,(.*)", blob, re.S)
+    if m:
+        return base64.b64decode(m.group(2))
+    if re.match(r"https?://", blob):
+        return get(blob, 120)
+    return base64.b64decode(blob)
+
+
+def generate():
+    name, scene = random.choice(SCENES)
+    prompt = ("Wide cinematic landscape science-fiction artwork, aspect ratio 16:9. " + scene +
+              ". No text, no logos, no frame, no borders, no watermark. Full-bleed picture.")
+    body = {"model": MODEL, "modalities": ["image", "text"],
+            "messages": [{"role": "user", "content": prompt}]}
+    req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions",
+                                 data=json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + api_key(),
+                                          "Content-Type": "application/json", "User-Agent": "labpanel-art"},
+                                 method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            payload = json.loads(r.read().decode())
+    except Exception as e:
+        print("generation request failed:", e)
+        return None
+    msg = payload["choices"][0]["message"]
+    cost = (payload.get("usage") or {}).get("cost")
+    for blob in blobs_from(msg):
+        try:
+            data = blob_bytes(blob)
+            crop_save(data)
+        except Exception as e:
+            print("blob decode failed:", e)
+            continue
+        meta = {"date": dt.date.today().isoformat(), "source": "generated", "scene": name,
+                "model": MODEL, "prompt": prompt, "cost_usd": cost,
+                "updated": int(dt.datetime.now(dt.timezone.utc).timestamp())}
+        json.dump(meta, open(OUT_JSON, "w"), indent=1)
+        try:
+            log = json.load(open(LOG))
+        except Exception:
+            log = []
+        log.append({"date": meta["date"], "ts": meta["updated"], "scene": name, "model": MODEL, "cost_usd": cost})
+        json.dump(log[-120:], open(LOG, "w"), indent=1)
+        return meta
+    print("no image in reply; text was:", str(msg.get("content"))[:200])
+    return None
+
+
+# ---------- Wikimedia Commons fallback (free, CC/PD) ----------
+SEARCHES = ['incategory:"Science fiction art"', 'incategory:"Space art"',
+            'incategory:"Artist\'s impressions of exoplanets"']
+OK_LIC = ("cc0", "public domain", "cc by", "cc-by", "pd", "gfdl")
+
+
+def commons():
     state = {"seen": []}
     if os.path.exists(STATE):
         try:
@@ -65,36 +165,34 @@ def pick():
     seen = set(state.get("seen", []))
     random.shuffle(SEARCHES)
     for q in SEARCHES:
+        params = urllib.parse.urlencode({
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": q + " filetype:bitmap", "gsrnamespace": 6, "gsrlimit": 30,
+            "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1280})
         try:
-            cands = list(candidates(q))
+            data = json.loads(get("https://commons.wikimedia.org/w/api.php?" + params))
         except Exception as e:
             print("search failed", q, e)
             continue
-        for title, ii, meta, lic in cands:
-            if title in seen:
-                continue
-            if not any(ok in lic for ok in OK_LIC):
+        for page in (data.get("query", {}).get("pages", {}) or {}).values():
+            ii = (page.get("imageinfo") or [{}])[0]
+            meta = ii.get("extmetadata", {})
+            lic = (meta.get("LicenseShortName", {}).get("value") or "").lower()
+            title = page.get("title", "")
+            if title in seen or not any(ok in lic for ok in OK_LIC):
                 continue
             w, h = ii.get("width", 0), ii.get("height", 0)
             if w < 1200 or h < 600 or w / h < 1.45:
                 continue
-            src = ii.get("thumburl") or ii.get("url")
             try:
-                im = Image.open(io.BytesIO(get(src, 60))).convert("RGB")
+                crop_save(get(ii.get("thumburl") or ii.get("url"), 60))
             except Exception as e:
-                print("download/parse failed", title, e)
+                print("download failed", title, e)
                 continue
-            cw = min(im.width, int(im.height * ASPECT))
-            ch = int(cw / ASPECT)
-            x0 = (im.width - cw) // 2
-            y0 = (im.height - ch) // 2
-            im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(OUT_JPG, "JPEG", quality=85)
-            artwork = meta.get("Artist", {}).get("value") or ""
-            import re
-            artwork = re.sub(r"<[^>]+>", "", artwork).strip()
-            out = {"date": dt.date.today().isoformat(), "query": q, "title": title,
-                   "creator": artwork[:80], "license": meta.get("LicenseShortName", {}).get("value", ""),
-                   "source": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")),
+            artist = re.sub(r"<[^>]+>", "", meta.get("Artist", {}).get("value") or "").strip()
+            out = {"date": dt.date.today().isoformat(), "source": "commons", "title": title,
+                   "creator": artist[:80], "license": meta.get("LicenseShortName", {}).get("value", ""),
+                   "source_url": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")),
                    "updated": int(dt.datetime.now(dt.timezone.utc).timestamp())}
             json.dump(out, open(OUT_JSON, "w"), indent=1)
             seen.add(title)
@@ -106,7 +204,13 @@ def pick():
 
 def main():
     os.makedirs(FEED_DIR, exist_ok=True)
-    meta = pick()
+    meta = None
+    if "--commons" not in sys.argv:
+        meta = generate()
+        if not meta:
+            print("generation failed - falling back to Wikimedia Commons")
+    if not meta:
+        meta = commons()
     if not meta:
         print("no art picked")
         return 1
