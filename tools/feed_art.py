@@ -30,7 +30,10 @@ HA_JSON = "/mnt/data/supervisor/homeassistant/www/labpanel/art.json"
 W, H = 320, 172
 ASPECT = W / H
 MODEL = "google/gemini-nano-banana-3"
-NAS_DIR = r"//nas/photo/LabPanel"     # archive share on the Synology (writable from this PC)
+NAS_DIR = r"//nas/photo/LabPanel"     # Windows UNC path (laptop)
+SMB_CRED = "/etc/labpanel-smb.cred"        # Linux host (Hermes feed host): smbclient credentials
+SMB_SHARE = "//nas.local/photo"
+SMB_FOLDER = "LabPanel"
 
 # Scene ideas: landscape sci-fi worlds — water, mountains, planets, cities, flying cars.
 # Written as painterly/photographic language with one palette and something tiny for scale.
@@ -67,20 +70,49 @@ def get(url, timeout=40):
         return r.read()
 
 
+def _smb_put(local, name):
+    import subprocess
+    r = subprocess.run(["smbclient", "-A", SMB_CRED, SMB_SHARE, "-c",
+                        f'cd {SMB_FOLDER}; put "{local}" "{name}"'],
+                       capture_output=True, text=True, timeout=120)
+    return r.returncode == 0, (r.stderr or r.stdout).strip()[-200:]
+
+
 def archive(data, meta, ext=".png"):
-    """Keep the full-size original, the 320x172 panel copy and a JSON sidecar on the NAS."""
-    os.makedirs(NAS_DIR, exist_ok=True)
-    base = os.path.join(NAS_DIR, f"{meta['date']}_{meta.get('scene') or meta.get('title','art')[:40].replace(' ','_').replace('File:','')}")
+    """Keep the full-size original, the 320x172 panel copy and a JSON sidecar on the NAS.
+    Windows: UNC path. Linux (feed host): smbclient with /etc/labpanel-smb.cred."""
+    stem = f"{meta['date']}_{meta.get('scene') or meta.get('title','art')[:40].replace(' ','_').replace('File:','')}"
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    cw = min(im.width, int(im.height * ASPECT)); ch = int(cw / ASPECT)
+    x0 = (im.width - cw) // 2; y0 = (im.height - ch) // 2
     try:
-        with open(base + ext, "wb") as f:
+        if os.name == "nt":
+            os.makedirs(NAS_DIR, exist_ok=True)
+            base = os.path.join(NAS_DIR, stem)
+            with open(base + ext, "wb") as f:
+                f.write(data)
+            im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(base + "_320.jpg", "JPEG", quality=88)
+            meta["archived"] = base.replace("\\", "/")
+            with open(base + ".json", "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=1, ensure_ascii=False)
+            return True
+        tmp = os.path.join(FEED_DIR, "_arch")
+        os.makedirs(tmp, exist_ok=True)
+        paths = {ext: os.path.join(tmp, stem + ext), "_320.jpg": os.path.join(tmp, stem + "_320.jpg"),
+                 ".json": os.path.join(tmp, stem + ".json")}
+        with open(paths[ext], "wb") as f:
             f.write(data)
-        im = Image.open(io.BytesIO(data)).convert("RGB")
-        cw = min(im.width, int(im.height * ASPECT)); ch = int(cw / ASPECT)
-        x0 = (im.width - cw) // 2; y0 = (im.height - ch) // 2
-        im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(base + "_320.jpg", "JPEG", quality=88)
-        meta["archived"] = base.replace("\\", "/")
-        with open(base + ".json", "w", encoding="utf-8") as f:
+        im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(paths["_320.jpg"], "JPEG", quality=88)
+        meta["archived"] = f"smb://nas.local/photo/{SMB_FOLDER}/{stem}"
+        with open(paths[".json"], "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1, ensure_ascii=False)
+        for suffix, path in paths.items():
+            ok, msg = _smb_put(path, stem + suffix)
+            if not ok:
+                print("archive FAIL:", msg)
+                return False
+        for path in paths.values():
+            os.remove(path)
         return True
     except Exception as e:
         print("archive FAIL:", e)
