@@ -23,7 +23,9 @@ dwell bars along the bottom. Pages auto-advance every 6 s: 20 data pages + a dai
 
 - **Scheduling lives in feed host**, not on the laptop and not in HA:
   `labpanel-markets.timer` → every 15 min (`systemctl list-timers 'labpanel-*'`),
-  `labpanel-art.timer` → `*-*-* 06:20:00 Australia/Sydney` daily, `Persistent=true`.
+  `labpanel-art.timer` → `*-*-* 05:40:00 Australia/Sydney` daily, `Persistent=true` (early enough
+  for the 06:00 morning briefing on the same Hermes instance, which attaches
+  `/opt/labpanel/feed/art.jpg` as the picture of the day alongside its voice note).
 - Files on feed host: `/opt/labpanel/tools/` (`feed_markets.py`, `feed_art.py`, `ha_publish.py`),
   state and logs in `/opt/labpanel/feed/`, secrets in `/etc/labpanel.env` (root-only,
   `OPENROUTER_API_KEY`) and `/etc/labpanel-smb.cred` (root-only, NAS account credentials).
