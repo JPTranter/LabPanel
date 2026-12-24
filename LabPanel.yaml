@@ -131,6 +131,14 @@ font:
     size: 92
     glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+"
   - file: fonts/ChakraPetch-Bold.ttf
+    id: f_value2
+    size: 76
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+"
+  - file: fonts/ChakraPetch-Bold.ttf
+    id: f_value3
+    size: 60
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+"
+  - file: fonts/ChakraPetch-Bold.ttf
     id: f_unit
     size: 52
     glyphs: "0123456789$.,:%°-+"
@@ -351,7 +359,8 @@ display:
           int cents = (int)((x - whole) * 100.0f + 0.5f);
           if (cents > 99) { whole += 1; cents = 0; }
           snprintf(main_s, sizeof(main_s), "$%d", whole);
-          snprintf(suf_s, sizeof(suf_s), ".%02d", cents);
+          if (whole >= 1000) suf_s[0] = 0;          // keep 4-digit prices on screen
+          else snprintf(suf_s, sizeof(suf_s), ".%02d", cents);
         };
         auto pct = [&](float x) {
           snprintf(main_s, sizeof(main_s), "%.0f", x);
@@ -462,15 +471,27 @@ display:
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
+        // The main font steps down (92 -> 76 -> 60 px) if the string would overrun the 304 px safe width.
         int bx1, by1, bw1, bh1, bx2, by2, bw2, bh2;
-        it.get_text_bounds(0, 0, main_s, id(f_value), TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
-        it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::BASELINE_LEFT, &bx2, &by2, &bw2, &bh2);
         int vgap = 4;
+        BaseFont *vf = id(f_value);
+        it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::BASELINE_LEFT, &bx2, &by2, &bw2, &bh2);
+        it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
+        int base_y = 58 - by1;             // keep the same baseline for every font size
         int total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+        if (total > 292) {
+          vf = id(f_value2);
+          it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
+          total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+        }
+        if (total > 292) {
+          vf = id(f_value3);
+          it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
+          total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+        }
         int vx = 6 + (314 - 6 - total) / 2;
-        int vy = 58;                       // top of the main text
-        int yb = vy - by1;                 // y of the shared baseline (by1 is negative: -baseline)
-        it.printf(vx, yb, id(f_value), vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
+        int yb = base_y;
+        it.printf(vx, yb, vf, vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
         if (bw2 > 0)
           it.printf(vx + bw1 + vgap, yb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", suf_s);
 
