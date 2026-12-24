@@ -460,16 +460,18 @@ display:
         it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
 
+        // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
         int bx1, by1, bw1, bh1, bx2, by2, bw2, bh2;
-        it.get_text_bounds(0, 0, main_s, id(f_value), TextAlign::TOP_LEFT, &bx1, &by1, &bw1, &bh1);
-        it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::TOP_LEFT, &bx2, &by2, &bw2, &bh2);
+        it.get_text_bounds(0, 0, main_s, id(f_value), TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
+        it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::BASELINE_LEFT, &bx2, &by2, &bw2, &bh2);
         int vgap = 4;
         int total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
         int vx = 6 + (314 - 6 - total) / 2;
-        int vy = 58;
-        it.printf(vx, vy, id(f_value), vcol, TextAlign::TOP_LEFT, "%s", main_s);
+        int vy = 58;                       // top of the main text
+        int yb = vy - by1;                 // y of the shared baseline (by1 is negative: -baseline)
+        it.printf(vx, yb, id(f_value), vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
         if (bw2 > 0)
-          it.printf(vx + bw1 + vgap, vy + bh1 - bh2, id(f_unit), unit_col, TextAlign::TOP_LEFT, "%s", suf_s);
+          it.printf(vx + bw1 + vgap, yb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", suf_s);
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review)
         if (p >= 16) {
