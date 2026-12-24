@@ -1,0 +1,44 @@
+# LabPanel — what every page shows
+
+Reviewed 2026-12-24 against live Home Assistant states. 21 pages, 6 s each (art page last).
+Group = left stripe colour and bottom bar: teal **AI**, sky **WEATHER**, amber **LAB**, violet **MARKETS**.
+
+| # | Group | Label | Value | Source | Represents | Stale / colour rules |
+|---|-------|-------|-------|--------|------------|----------------------|
+| 0 | AI | AI CREDITS LEFT | `$34.32` | `sensor.openrouter_credits_remaining` | OpenRouter prepaid balance left (out of 505 USD total, `total_credits` attribute) | amber < $20, red < $10 |
+| 1 | AI | AI SPEND TODAY | `$0.15` | `sensor.openrouter_spend_day` | OpenRouter spend today | — |
+| 2 | AI | AI SPEND HOUR | `$0.09` | `sensor.openrouter_spend_hour` | OpenRouter spend this hour | — |
+| 3 | AI | AI SPEND WEEK | `$1.56` | `sensor.openrouter_spend_week` | OpenRouter spend this week | — |
+| 4 | AI | AI SPEND MONTH | `$47.90` | `sensor.openrouter_spend_month` | OpenRouter spend this month | — |
+| 5 | AI | AI TOTAL USED | `93%` | `usage_total / total_credits` | Lifetime share of the prepaid balance used | amber ≥ 90 % |
+| 6 | WEATHER | OUTSIDE TEMP | `16.6°` | `sensor.local_temp` | Current outside temperature | — |
+| 7 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
+| 8 | WEATHER | HUMIDITY | `66%` | `sensor.local_humidity` | Relative humidity | — |
+| 9 | WEATHER | UV INDEX | `12` | `sensor.ha_weather_local_uv_max_index_0` | Today's forecast maximum UV index | amber ≥ 8, red ≥ 11 |
+| 10 | WEATHER | RAIN CHANCE | `69%` | `sensor.ha_weather_local_rain_chance_0` | Forecast chance of rain today | — |
+| 11 | LAB | NAS DISK USED | `62%` | `sensor.nas_volume_1_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |
+| 12 | LAB | NAS TEMP | `52°` | `sensor.nas_temperature` | nas chassis/drive temperature | amber ≥ 55 °C |
+| 13 | LAB | PROXMOX MEM | `78%` | `sensor.homelab_memory_used` | Proxmox host memory used | amber ≥ 85 %, red ≥ 92 % |
+| 14 | LAB | PROXMOX CPU | `37°` | `sensor.homelab_cpu_temp` | Proxmox host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
+| 15 | LAB | ECOFLOW BATT | `99%` | `sensor.ecoflow_river_3_plus_…_charge_level` | EcoFlow River 3 Plus battery charge | amber < 30 %, red < 15 % |
+| 16 | MARKETS | GOLD/OZ | `$3642` | gold-api.com XAU | Gold spot price, USD per troy ounce | trend vs previous day |
+| 17 | MARKETS | SILVER/OZ | `$43` | gold-api.com XAG | Silver spot price, USD per ounce | trend vs previous day |
+| 18 | MARKETS | PLAT/OZ | `$1333` | gold-api.com XPT | Platinum spot price, USD per ounce | trend vs previous day |
+| 19 | MARKETS | BITCOIN | `$45593` | CoinGecko `bitcoin/usd` | Bitcoin price, USD | 24 h change from CoinGecko |
+| 20 | ART | — | picture | Wikimedia Commons (CC/PD sci-fi art) | Daily sci-fi landscape, top of cycle once a day | 6 s dwell, no bars |
+
+## Rendering rules
+
+- Money: under $1000 shows cents as a small 52 px suffix (`$42.71`); $1000 and above drops cents (`$1333`).
+- Main number 92 px; drops to 76 px then 60 px when the string would exceed 292 px.
+- Degrees stay in the main text (`36.8°`); `%` is the small suffix.
+- Stale: value turns grey and an amber `!` shows top-right when no HA update for 15 min (daytime 06:00–23:00).
+  Currently measured from the OpenRouter credits push, not per sensor.
+- Trend: violet pages show green ▲ / red ▼ + signed percent at the top-right; a dash means flat/unknown.
+
+## Observations (2026-12-24)
+
+- Weather is split between two localities: local (temp/feels/humidity) and local (UV/rain).
+- Update cadence differs strongly: OpenRouter ~10 min, Proxmox seconds, NAS volume days, EcoFlow hours,
+  UV/rain forecast a few hours. The 15 min stale rule only suits the fast sensors.
+- NAS DISK USED last changed 2026-12-21, EcoFlow 2026-12-23 22:34 — both are naturally slow.
