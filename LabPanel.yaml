@@ -178,6 +178,9 @@ image:
         - logger.log: "art: download failed"
 
 globals:
+  - id: g_seen
+    type: std::array<uint32_t, 16>
+    initial_value: "std::array<uint32_t, 16>()"
   - id: g_was_art
     type: bool
     initial_value: "false"
@@ -459,9 +462,24 @@ display:
             break;
         }
 
-        bool stale = (hour >= 6 && hour < 23 && (millis() - id(last_ha_ms)) > 900000UL);
-        if (p >= 16) {
-          bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 3600UL);
+        // Stale = value not heard from within its own expected change cadence (set 2026-12-24).
+        bool stale = false;
+        if (p < 16) {
+          uint32_t lim = 1800000UL;                      // default 30 min
+          if (p <= 4) lim = 21600000UL;                  // OpenRouter spend/credits: 6 h (quiet nights)
+          else if (p == 5) lim = 43200000UL;             // total used: 12 h
+          else if (p <= 8) lim = 7200000UL;              // temp / feels / humidity: 2 h
+          else if (p <= 10) lim = 86400000UL;            // UV / rain forecast: 24 h
+          else if (p == 11) lim = 604800000UL;           // NAS disk used: 7 days
+          else if (p == 12) lim = 7200000UL;             // NAS temp: 2 h
+          else if (p == 13) lim = 1800000UL;             // Proxmox memory: 30 min
+          else if (p == 14) lim = 7200000UL;             // Proxmox CPU temp: 2 h
+          else if (p == 15) lim = 86400000UL;            // EcoFlow battery: 24 h
+          uint32_t seen = id(g_seen)[p];
+          if (seen == 0 || (millis() - seen) > lim) stale = true;
+          stale = stale && hour >= 6 && hour < 23;
+        } else {
+          bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 7200UL);
           if (old_feed) stale = true;
         }
         Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
@@ -648,53 +666,118 @@ sensor:
         - lambda: |-
             ESP_LOGI("panel", "credits %.2f", x);
             id(last_ha_ms) = millis();
+            id(g_seen)[0] = millis();
             if (id(led_fx_mode) == 1) { id(led_fx_mode) = 0; id(led_fx_until) = 0; }
   - platform: homeassistant
     id: s_total
     entity_id: sensor.openrouter_credits_remaining
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[5] = millis();
     attribute: total_credits
   - platform: homeassistant
     id: s_usage
     entity_id: sensor.openrouter_usage_total
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[5] = millis();
   - platform: homeassistant
     id: s_day
     entity_id: sensor.openrouter_spend_day
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[1] = millis();
   - platform: homeassistant
     id: s_hour
     entity_id: sensor.openrouter_spend_hour
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[2] = millis();
   - platform: homeassistant
     id: s_week
     entity_id: sensor.openrouter_spend_week
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[3] = millis();
   - platform: homeassistant
     id: s_month
     entity_id: sensor.openrouter_spend_month
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[4] = millis();
   - platform: homeassistant
     id: s_outside
     entity_id: sensor.local_temp
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[6] = millis();
   - platform: homeassistant
     id: s_feels
     entity_id: sensor.local_temp_feels_like
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[7] = millis();
   - platform: homeassistant
     id: s_humidity
     entity_id: sensor.local_humidity
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[8] = millis();
   - platform: homeassistant
     id: s_uv
     entity_id: sensor.ha_weather_local_uv_max_index_0
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[9] = millis();
   - platform: homeassistant
     id: s_rain
     entity_id: sensor.ha_weather_local_rain_chance_0
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[10] = millis();
   - platform: homeassistant
     id: s_nas
     entity_id: sensor.nas_volume_1_volume_used
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[11] = millis();
   - platform: homeassistant
     id: s_nastemp
     entity_id: sensor.nas_temperature
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[12] = millis();
   - platform: homeassistant
     id: s_pvemem
     entity_id: sensor.homelab_memory_used
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[13] = millis();
   - platform: homeassistant
     id: s_pvetemp
     entity_id: sensor.homelab_cpu_temp
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[14] = millis();
   - platform: homeassistant
     id: s_eco
     entity_id: sensor.ups_battery_level
+    on_value:
+      then:
+        - lambda: |-
+            id(g_seen)[15] = millis();

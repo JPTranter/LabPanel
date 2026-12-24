@@ -32,13 +32,15 @@ Group = left stripe colour and bottom bar: teal **AI**, sky **WEATHER**, amber *
 - Money: under $1000 shows cents as a small 52 px suffix (`$42.71`); $1000 and above drops cents (`$1333`).
 - Main number 92 px; drops to 76 px then 60 px when the string would exceed 292 px.
 - Degrees stay in the main text (`36.8°`); `%` is the small suffix.
-- Stale: value turns grey and an amber `!` shows top-right when no HA update for 15 min (daytime 06:00–23:00).
-  Currently measured from the OpenRouter credits push, not per sensor.
+- Stale: value turns grey and an amber `!` shows top-right (daytime 06:00–23:00) when a page's value has not
+  changed within its own cadence, chosen from observed behaviour:
+  AI spend/credits 6 h · AI total used 12 h · temp/feels/humidity 2 h · UV/rain forecast 24 h ·
+  NAS disk 7 d · NAS temp 2 h · Proxmox mem 30 min · Proxmox CPU temp 2 h · EcoFlow 24 h ·
+  markets feed older than 2 h. Each sensor stamps its own last-change time on the device.
 - Trend: violet pages show green ▲ / red ▼ + signed percent at the top-right; a dash means flat/unknown.
 
 ## Observations (2026-12-24)
 
-- Weather is split between two localities: local (temp/feels/humidity) and local (UV/rain).
+- Weather is deliberately split: local (temp/feels/humidity) and local (UV/rain) — owner's choice.
 - Update cadence differs strongly: OpenRouter ~10 min, Proxmox seconds, NAS volume days, EcoFlow hours,
-  UV/rain forecast a few hours. The 15 min stale rule only suits the fast sensors.
-- NAS DISK USED last changed 2026-12-21, EcoFlow 2026-12-23 22:34 — both are naturally slow.
+  UV/rain forecast a few hours; staleness therefore uses per-sensor thresholds above.
