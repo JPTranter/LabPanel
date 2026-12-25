@@ -9,12 +9,20 @@ substitutions:
   device_name: labpanel
   device_friendly_name: LabPanel
 
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [sd_raw]
+
 esphome:
   name: ${device_name}
   friendly_name: ${device_friendly_name}
   includes:
     - occasion.h
     - personal_dates.h
+    - art_blit.h
+    - icons.h
   on_boot:
     priority: 600
     then:
@@ -23,22 +31,41 @@ esphome:
       - light.turn_on:
           id: backlight
           brightness: 0.3
-      - delay: 5s
-      - script.execute: refresh_feed
+      - delay: 3s
+      - lambda: 'ESP_LOGI("sd", "SD card %s at boot", id(sd_card).ready() ? "MOUNTED" : "NOT MOUNTED");'
       - delay: 2s
-      - component.update: art_img
+      - script.execute: refresh_feed
+
+# Raw art cache on the microSD card (TF slot shares the display SPI bus; C6 has no SDMMC host,
+# so SPI mode): /sd/art/YYYY-MM-DD.jpg (received, ~20 kB) + YYYY-MM-DD.rgb (decoded 320x172
+# RGB565 little-endian, 110 kB, what the panel draws) + any *.rgb the owner puts there.
+sd_raw:
+  id: sd_card
+  mount_point: /sd
 
 time:
   - platform: homeassistant
     id: ha_time
 
-# Market feed (gold, silver, platinum, bitcoin) served by HA /local/labpanel/feed.json
+# Market feed (gold, silver, platinum, bitcoin) served by HA /local/labpanel/feed.json,
+# daily art JPEG from HA /local/labpanel/art.jpg (decoded on the device into the SD raw cache)
 http_request:
   id: feed_http
   useragent: LabPanel
   timeout: 10s
 
 json:
+
+# Sunrise / sunset times for today (local forecast, ISO 8601 with +11:00 offset)
+text_sensor:
+  - platform: homeassistant
+    id: t_sunrise
+    name: Sunrise
+    entity_id: sensor.ha_weather_local_astronomical_sunrise_time_0
+  - platform: homeassistant
+    id: t_sunset
+    name: Sunset
+    entity_id: sensor.ha_weather_local_astronomical_sunset_time_0
 
 script:
   - id: refresh_feed
@@ -68,6 +95,75 @@ script:
           on_error:
             then:
               - logger.log: "feed fetch failed"
+
+  # Plan the picture for the next ART page (called on every page advance; acts only when the
+  # advance lands on page n-2, one page before ART). Alternates: odd visit = today's new
+  # picture (download art.jpg once -> saved to SD -> decoded to .rgb), even visit = random
+  # cached .rgb (never the same one twice in a row). Needs the SD card.
+  - id: art_plan
+    mode: single
+    then:
+      - lambda: |-
+          int n = 24;
+          auto t = id(ha_time).now();
+          if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 25;
+          if (id(page_idx) != n - 2) return;
+          if (id(g_art_name).size() > 0) id(g_art_prev) = id(g_art_name);
+          id(g_art_name) = "";
+          if (!id(sd_card).ready()) return;
+          id(g_art_visit)++;
+          if (id(g_art_visit) % 2 == 1) {
+            char day[16];
+            if (t.is_valid()) t.strftime(day, sizeof(day), "%Y-%m-%d");
+            else snprintf(day, sizeof(day), "0000-00-00");
+            std::string jpg = std::string(day) + ".jpg";
+            std::string rgb = std::string(day) + ".rgb";
+            if (id(sd_card).exists(rgb)) {
+              id(g_art_name) = rgb;
+            } else if (id(sd_card).exists(jpg)) {
+              if (id(sd_card).import_jpeg(jpg, rgb)) id(g_art_name) = rgb;
+            } else {
+              id(g_art_dl_jpg) = jpg;
+              id(g_art_pending) = 1;
+            }
+          } else {
+            std::string picked;
+            int64_t seed = (t.is_valid() ? (int64_t) t.timestamp : (int64_t) (millis() / 1000)) +
+                           (int64_t) id(g_art_visit) * 7919;
+            if (id(sd_card).pick(seed, id(g_art_prev), &picked)) id(g_art_name) = picked;
+          }
+          ESP_LOGI("art", "planned visit %d -> '%s' (heap %u)", id(g_art_visit), id(g_art_name).c_str(),
+                   (unsigned) esp_get_free_heap_size());
+      - if:
+          condition:
+            lambda: 'return id(g_art_pending) == 1;'
+          then:
+            - lambda: 'id(g_art_pending) = 0;'
+            - http_request.get:
+                id: feed_http
+                url: http://homeassistant.local:8123/local/labpanel/art.jpg
+                capture_response: true
+                max_response_buffer_size: 24kB
+                on_response:
+                  then:
+                    - lambda: |-
+                        std::string jpg = id(g_art_dl_jpg);
+                        if (body.size() > 2000 && body.size() < 200000 &&
+                            id(sd_card).save(jpg, (const uint8_t *) body.data(), body.size())) {
+                          std::string rgb = jpg.substr(0, jpg.size() - 4) + ".rgb";
+                          if (id(sd_card).import_jpeg(jpg, rgb)) {
+                            id(g_art_name) = rgb;
+                            ESP_LOGI("art", "new picture cached: %s (heap %u)", rgb.c_str(),
+                                     (unsigned) esp_get_free_heap_size());
+                          }
+                        } else {
+                          ESP_LOGW("art", "download failed: %u bytes (heap %u)", (unsigned) body.size(),
+                                   (unsigned) esp_get_free_heap_size());
+                        }
+                    - component.update: lcd
+                on_error:
+                  then:
+                    - logger.log: "art: download failed"
 
 esp32:
   board: esp32-c6-devkitc-1
@@ -120,6 +216,7 @@ light:
 spi:
   clk_pin: GPIO7
   mosi_pin: GPIO6
+  miso_pin: GPIO5      # TF slot MISO (CS is GPIO4, owned by sd_raw); display is write-only
 
 font:
   - file: fonts/ChakraPetch-Bold.ttf
@@ -159,31 +256,33 @@ number:
     initial_value: 8
     restore_value: true
 
-# Daily sci-fi art, downloaded on demand from HA /local/labpanel/art.jpg
-image:
-  - platform: online_image
-    id: art_img
-    url: http://homeassistant.local:8123/local/labpanel/art.jpg
-    format: JPEG
-    type: RGB565
-    buffer_size: 4096
-    update_interval: never
-    on_download_finished:
-      then:
-        - lambda: |-
-            ESP_LOGI("art", "dl done loaded=%d decoded=%d heap %u", id(art_img).is_loaded(), id(art_img).is_decode_finished(), (unsigned) esp_get_free_heap_size());
-        - component.update: lcd
-    on_error:
-      then:
-        - logger.log: "art: download failed"
-
 globals:
   - id: g_seen
     type: std::array<uint32_t, 16>
     initial_value: "std::array<uint32_t, 16>()"
-  - id: g_was_art
-    type: bool
-    initial_value: "false"
+  # Art cache state (SD raw). g_art_name is the .rgb shown on the art page; g_art_prev avoids
+  # showing the same random picture twice; g_art_visit alternates new / random.
+  - id: g_art_name
+    type: std::string
+    initial_value: '""'
+  - id: g_art_prev
+    type: std::string
+    initial_value: '""'
+  - id: g_art_visit
+    type: int
+    initial_value: "0"
+  - id: g_art_dl_jpg
+    type: std::string
+    initial_value: '""'
+  - id: g_art_pending
+    type: int
+    initial_value: "0"
+  - id: g_boot_page
+    type: uint32_t
+    initial_value: "0"
+  - id: g_boot_art
+    type: std::string
+    initial_value: '""'
   - id: g_gold_p
     type: float
     initial_value: "0"
@@ -284,19 +383,14 @@ binary_sensor:
         then:
           - logger.log: "button: single click - next page"
           - lambda: |-
-              int n = 21;
+              int n = 24;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 25;
               id(page_idx) = (id(page_idx) + 1) % n;
-              // Prefetch the art one page before the art page (~6 s), so it is loaded on arrival;
-              // re-fetch on arrival only if the prefetch did not deliver.
-              if (id(page_idx) == n - 2 || (id(page_idx) == n - 1 && !id(art_img).is_loaded())) {
-                id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis()));
-                id(art_img).update();
-              }
               id(last_adv_ms) = millis();
               id(led_fx_mode) = 2;
               id(led_fx_until) = millis() + 200;
+          - script.execute: art_plan
           - component.update: lcd
 
 display:
@@ -305,19 +399,23 @@ display:
     model: WAVESHARE-ESP32-C6-LCD-1.47
     rotation: 90
     update_interval: never
-    # 2-band RAM buffer (55 kB) instead of the ESPHome default 1/6 (18 kB, 6 bands).
-    # Each band re-runs the whole lambda and flushes separately, so 6 bands both cost 6x the
-    # draw time and tear the moving value at 5 seams. A full 110 kB framebuffer would be
-    # tear-free but cannot coexist with the 110 kB art image (heap is ~250 kB before buffers).
-    buffer_size: 50%
+    # Full 110 kB framebuffer: tear-free updates and the per-page animations are back. It fits
+    # because art is now read raw from the SD card row by row (no 110 kB image buffer in RAM);
+    # heap is ~264 kB before buffers, so ~154 kB stays free.
+    buffer_size: 100%
     lambda: |-
-      const int NP = 20;
+      // Page order on boot: 0 clock (date + time) | 1 greeting on a special day | sunrise |
+      // sunset | 20 metrics | ART last. 24 pages normally, 25 on a special day.
       auto now = id(ha_time).now();
       OccInfo occ = {{"", "", ""}, 0, FX_NONE};
       if (now.is_valid()) occ = occasion_for(now.year, now.month, now.day_of_month);
-      int total_pages = NP + 1 + (occ.nlines > 0 ? 1 : 0);
+      int off = occ.nlines > 0 ? 1 : 0;
+      int sunrise_pg = 1 + off;
+      int sunset_pg = 2 + off;
+      int metric0_pg = 3 + off;          // first metric page (metric m = pg - metric0_pg)
+      int art_pg = metric0_pg + 20;
+      int total_pages = art_pg + 1;
       int pg = id(page_idx) % total_pages;
-      int art_pg = NP + (occ.nlines > 0 ? 1 : 0);
       int hour = now.is_valid() ? now.hour : 12;
 
       // palette (design review 2026-12-21)
@@ -329,22 +427,18 @@ display:
 
       it.fill(bg);
 
-      if (pg != art_pg && id(g_was_art)) {
-        id(art_img).release();          // free the 110 kB frame buffer between art pages
-        id(g_was_art) = false;
-      }
       if (pg == art_pg) {
-        id(g_was_art) = true;
-        // Daily art page: full-bleed picture, nothing else. Prefetched one page early so it is
-        // loaded on arrival; drawn once, no animation (the owner does not want motion on the
-        // image, and a wipe tears at the band seam).
-        if (id(art_img).is_loaded()) {
-          it.image(0, 0, id(art_img));
+        // Art page: full-bleed cached picture from the SD card, static (the owner does not want
+        // motion on the picture). labpanel_blit_raw reads the .rgb row by row.
+        if (id(g_art_name).size() > 0 && labpanel_blit_raw(it, id(sd_card), id(g_art_name))) {
+          // done
+        } else if (id(g_art_name).size() > 0) {
+          it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "ART ERROR");
         } else {
           it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "NO ART YET");
         }
-      } else if (occ.nlines > 0 && pg == 0) {
-        // Special day: greeting page first in the cycle.
+      } else if (occ.nlines > 0 && pg == 1) {
+        // Special day: greeting page second (after the clock).
         switch (occ.effect) {
           case FX_XMAS: accent = Color(248, 113, 113); break;
           case FX_EASTER: accent = Color(196, 181, 253); break;
@@ -362,9 +456,16 @@ display:
           it.printf(163, (int) lroundf(cy), id(f_msg), accent, TextAlign::CENTER, "%s", occ.line[i]);
         }
       } else {
-        int p = occ.nlines > 0 ? pg - 1 : pg;
-        int grp = p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3));
-        accent = grp == 0 ? c_ai : (grp == 1 ? c_wx : (grp == 2 ? c_lab : c_mkt));
+        // jp: 0 clock | 1 sunrise | 2 sunset | 3..22 metrics (metric p = jp - 3)
+        int jp = 3 + (pg - metric0_pg);
+        if (pg == 0) jp = 0;
+        else if (pg == sunrise_pg) jp = 1;
+        else if (pg == sunset_pg) jp = 2;
+        int p = jp - 3;
+        int grp = jp < 3 ? -1 : (p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3)));
+        Color c_clock(148, 163, 184), c_dawn(255, 170, 60), c_dusk(255, 110, 60);
+        accent = jp == 0 ? c_clock : (jp == 1 ? c_dawn : (jp == 2 ? c_dusk
+                 : (grp == 0 ? c_ai : (grp == 1 ? c_wx : (grp == 2 ? c_lab : c_mkt)))));
 
         // Page intro animation: eased 1.2 s progress from page entry (last_adv_ms).
         // roll: pages 0-4 (money counts up) | fill: 5,8,10,11,13,15 (bar sweeps to %)
@@ -375,6 +476,7 @@ display:
         float av = 0.0f;   // numeric value, for the animated pages
 
         const char *label = "";
+        char label_buf[24];
         char main_s[16], suf_s[8];
         snprintf(main_s, sizeof(main_s), "--");
         suf_s[0] = 0;
@@ -403,7 +505,27 @@ display:
         };
         auto plain = [&](float x) { snprintf(main_s, sizeof(main_s), "%.0f", x); };
 
-        switch (p) {
+        // Special pages (jp 0..2): clock, sunrise, sunset. Metric pages use the switch below.
+        if (jp == 0) {
+          // clock: date as the label (FRI 26 DEC), HH:MM big, :SS as the dim suffix
+          label = "TIME";
+          if (now.is_valid()) {
+            now.strftime(label_buf, sizeof(label_buf), "%a %d %b");
+            for (char *c = label_buf; *c; ++c)
+              if (*c >= 'a' && *c <= 'z') *c = (char) (*c - 32);
+            label = label_buf;
+            now.strftime(main_s, sizeof(main_s), "%H:%M");
+            now.strftime(suf_s, sizeof(suf_s), ":%S");
+          }
+        } else if (jp == 1 || jp == 2) {
+          // sunrise / sunset: HH:MM sliced out of the HA ISO timestamp (same +11:00 zone as the panel)
+          label = jp == 1 ? "SUNRISE" : "SUNSET";
+          bool have = jp == 1 ? id(t_sunrise).has_state() : id(t_sunset).has_state();
+          const std::string &iso = jp == 1 ? id(t_sunrise).state : id(t_sunset).state;
+          size_t tp = iso.find('T');
+          if (have && tp != std::string::npos && iso.size() >= tp + 6)
+            snprintf(main_s, sizeof(main_s), "%s", iso.substr(tp + 1, 5).c_str());
+        } else switch (p) {
           case 0: label = "AI CREDITS LEFT";
             if (id(s_credits).has_state()) {
               float v = id(s_credits).state; money(v); av = v;
@@ -485,18 +607,33 @@ display:
             break;
         }
 
-        // Intro motion lives only inside ONE band (top = rows 0-85, bottom = rows 86-171):
-        // there is no full framebuffer, so anything that changes pixels across the row-86 seam
-        // shows it. The 92 px value (rows ~57-150), the stripe and the label must not animate.
-        //   underline sweep (money 0-4): accent rule under the label, top band
-        //   fill sweep (5,8,10,11,13,15): bar at y 153, bottom band
-        //   arrow pulse (16-19, trend block): top band
-        bool is_fill = (p == 5 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15);
-        bool is_under = (p <= 4);
+        // Page intro animation (1.2 s eased; full 110 kB framebuffer now, so nothing tears):
+        // roll (0-4): money counts up | fill (5,8,10,11,13,15): bar at y 153 sweeps to value %
+        // rise (6,7,9,12,14): value settles from 24 px below | ticker (16-19): value slides in
+        // from the trend side and the arrow pulses | alarm pulse: warn/crit value breathes.
+        bool is_fill = (jp >= 3) && (p == 5 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15);
+        bool no_data = (main_s[0] == '-' && main_s[1] == '-' && main_s[2] == 0);
+        int ady = 0;
+        if (!no_data) {
+          if (jp == 1) {
+            ady = (int) ((1.0f - ie) * 24.0f);          // sunrise rises into place
+          } else if (jp == 2) {
+            ady = -(int) ((1.0f - ie) * 24.0f);         // sunset settles from above
+          } else if (jp >= 3) {
+            if (p <= 4) {
+              money(av * ie);
+            } else if (p == 6 || p == 7 || p == 9 || p == 12 || p == 14) {
+              ady = (int) ((1.0f - ie) * 24.0f);
+            } else if (p >= 16 && p < 20) {
+              float d0 = p == 16 ? id(g_gold_d) : (p == 17 ? id(g_silver_d) : (p == 18 ? id(g_plat_d) : id(g_btc_d)));
+              ady = (int) ((1.0f - ie) * 26.0f * (d0 > 0.05f ? 1.0f : (d0 < -0.05f ? -1.0f : 0.0f)));
+            }
+          }
+        }
 
         // Stale = value not heard from within its own expected change cadence (set 2026-12-24).
         bool stale = false;
-        if (p < 16) {
+        if (jp >= 3 && p < 16) {
           uint32_t lim = 1800000UL;                      // default 30 min
           if (p <= 4) lim = 21600000UL;                  // OpenRouter spend/credits: 6 h (quiet nights)
           else if (p == 5) lim = 43200000UL;             // total used: 12 h
@@ -510,48 +647,67 @@ display:
           uint32_t seen = id(g_seen)[p];
           if (seen == 0 || (millis() - seen) > lim) stale = true;
           stale = stale && hour >= 6 && hour < 23;
-        } else {
+        } else if (jp >= 3) {  // markets; clock / sunrise / sunset are never stale
           bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 7200UL);
           if (old_feed) stale = true;
         }
-        // No pulse/fade on the value: it crosses the band seam (the red RGB LED already pulses
-        // on a critical threshold).
         Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
+        // Alarm pulse: warn/crit values breathe at ~0.9 Hz for as long as the page is in alarm.
+        if (warn_flag || crit_flag) {
+          float ph = (millis() % 100000UL) / 1000.0f;
+          float k = 0.62f + 0.38f * (0.5f + 0.5f * cosf(2.0f * 3.14159265f * 0.9f * ph));
+          vcol = Color((uint8_t) (vcol.r * k), (uint8_t) (vcol.g * k), (uint8_t) (vcol.b * k));
+        }
+
+        if (no_data && id(sd_card).ready()) {
+          // No metrics yet (boot, or HA not connected): show a cached picture instead of "--".
+          if (id(g_boot_page) != id(last_adv_ms)) {
+            id(g_boot_page) = id(last_adv_ms);
+            std::string pick;
+            if (id(sd_card).pick((int64_t) (id(last_adv_ms) / 1000), id(g_boot_art), &pick))
+              id(g_boot_art) = pick;
+          }
+          if (id(g_boot_art).size() > 0)
+            labpanel_blit_raw(it, id(sd_card), id(g_boot_art));
+          else
+            it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "NO DATA");
+        } else {
 
         it.filled_rectangle(0, 0, 6, 172, accent);
         it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
-        // Money pages: accent rule under the label sweeps left -> right on page entry (top band).
-        if (is_under) {
-          int uw = (int) ((304 - 16) * ie);
-          if (uw > 0)
-            it.filled_rectangle(16, 46, uw, 3, accent);
-        }
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
         // The main font steps down (92 -> 76 -> 60 px) if the string would overrun the 304 px safe width.
         int bx1, by1, bw1, bh1, bx2, by2, bw2, bh2;
         int vgap = 4;
         BaseFont *vf = id(f_value);
+        int safe_w = (jp == 1 || jp == 2) ? 206 : 292;   // leave room for the sun icon on the right
         it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::BASELINE_LEFT, &bx2, &by2, &bw2, &bh2);
         it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
-        int base_y = 58 - by1;             // keep the same baseline for every font size
+        int base_y = 50 - by1;             // value sits 8 px higher than before: less cramped at the bottom
         int total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
-        if (total > 292) {
+        if (total > safe_w) {
           vf = id(f_value2);
           it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
           total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
         }
-        if (total > 292) {
+        if (total > safe_w) {
           vf = id(f_value3);
           it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
           total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
         }
         int vx = 6 + (314 - 6 - total) / 2;
-        int yb = base_y;
+        int yb = base_y + ady;
         it.printf(vx, yb, vf, vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
         if (bw2 > 0)
           it.printf(vx + bw1 + vgap, yb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", suf_s);
+
+        // Sunrise / sunset icon on the right (sun half above the horizon at dawn, below at dusk).
+        if (jp == 1)
+          labpanel_sun_icon(it, 288, 106, c_dawn, true);
+        else if (jp == 2)
+          labpanel_sun_icon(it, 288, 106, c_dusk, false);
 
         // Fill sweep: thin bar under the value grows 0 -> value% over the intro, then stays.
         if (is_fill) {
@@ -563,7 +719,7 @@ display:
         }
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review)
-        if (p >= 16) {
+        if (p >= 16 && p < 20) {
           float d = p == 16 ? id(g_gold_d) : (p == 17 ? id(g_silver_d) : (p == 18 ? id(g_plat_d) : id(g_btc_d)));
           Color up_c(74, 222, 128), dn_c(248, 113, 113);
           // Intro: the arrow pulses twice (grows about its centre). It sits wholly in the top
@@ -583,13 +739,14 @@ display:
             it.filled_rectangle(298, 20, 12, 3, unit_col);
           }
         }
+        }  // end: no_data ? cached art : metric page
       }
 
       // 4 group dwell bars: group 0 AI (pages 0-5), 1 weather (6-10), 2 lab (11-15), 3 markets (16-19)
       if (pg != art_pg) {
         int barw = 70, bgap = 6, bx0 = 11, by = 164, bh = 5;
-        int p = (occ.nlines > 0 && pg > 0) ? pg - 1 : (pg == 0 && occ.nlines > 0 ? -1 : pg);
-        int grp = p < 0 ? -1 : (p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3)));
+        int pm = pg - metric0_pg;
+        int grp = (pm < 0 || pm >= 20) ? -1 : (pm < 6 ? 0 : (pm < 11 ? 1 : (pm < 16 ? 2 : 3)));
         float prog = (float)(millis() - id(last_adv_ms)) / 6000.0f;
         if (prog < 0.02f) prog = 0.02f;
         if (prog > 1.0f) prog = 1.0f;
@@ -607,7 +764,7 @@ interval:
   - interval: 300s
     then:
       - lambda: |-
-          ESP_LOGI("mem", "heap free %u min %u page %d", (unsigned) esp_get_free_heap_size(), (unsigned) esp_get_minimum_free_heap_size(), id(page_idx));
+          ESP_LOGI("mem", "heap free %u min %u page %d sd %d", (unsigned) esp_get_free_heap_size(), (unsigned) esp_get_minimum_free_heap_size(), id(page_idx), (int) id(sd_card).ready());
   # market feed every 5 min; art refresh once an hour (re-drawn only on the art page)
   - interval: 300s
     then:
@@ -621,16 +778,11 @@ interval:
           then:
             - lambda: |-
                 id(last_adv_ms) = millis();
-                int n = 21;
+                int n = 24;
                 auto t = id(ha_time).now();
-                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 25;
                 id(page_idx) = (id(page_idx) + 1) % n;
-                // Prefetch the art one page before the art page (~6 s), so it is loaded on arrival;
-                // re-fetch on arrival only if the prefetch did not deliver.
-                if (id(page_idx) == n - 2 || (id(page_idx) == n - 1 && !id(art_img).is_loaded())) {
-                  id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis()));
-                  id(art_img).update();
-                }
+            - script.execute: art_plan
             - component.update: lcd
   # dwell-bar animation: 10 steps over the 6 s page (cheap enough at ~0.6 s).
   # The art page is static after its wipe (no bars, no pulse), and a full-frame draw costs
@@ -640,9 +792,9 @@ interval:
       - if:
           condition:
             lambda: |-
-              int n = 21;
+              int n = 24;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 25;
               return id(page_idx) != n - 1;
           then:
             - component.update: lcd
@@ -653,9 +805,9 @@ interval:
       - if:
           condition:
             lambda: |-
-              int n = 21;
+              int n = 24;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 25;
               return id(page_idx) != n - 1 && (millis() - id(last_adv_ms)) < 1300;
           then:
             - component.update: lcd
