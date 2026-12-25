@@ -342,10 +342,13 @@ display:
           default: accent = Color(74, 222, 128); break;
         }
         it.filled_rectangle(0, 0, 6, 172, accent);
-        int y0 = occ.nlines == 2 ? 44 : 14;
+        // Centre the whole greeting block on the panel for any line count: each line is drawn with
+        // TextAlign::CENTER (anchor = centre of that line's ink box) at y = panel centre 86 + offset.
         int step = occ.nlines == 2 ? 56 : 46;
-        for (int i = 0; i < occ.nlines; i++)
-          it.printf(164, y0 + i * step, id(f_msg), accent, TextAlign::TOP_CENTER, "%s", occ.line[i]);
+        for (int i = 0; i < occ.nlines; i++) {
+          float cy = 86.0f + ((float) i - (float) (occ.nlines - 1) / 2.0f) * (float) step;
+          it.printf(163, (int) lroundf(cy), id(f_msg), accent, TextAlign::CENTER, "%s", occ.line[i]);
+        }
       } else {
         int p = occ.nlines > 0 ? pg - 1 : pg;
         int grp = p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3));
