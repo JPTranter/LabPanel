@@ -41,12 +41,15 @@ Group = left stripe colour and bottom bar: teal **AI**, sky **WEATHER**, amber *
 - Animation (1.2 s eased intro on every page entry, 300 ms frame cadence, then static):
   - **roll** — pages 0–4 (AI money): value counts 0 → final.
   - **fill** — pages 5, 8, 10, 11, 13, 15 (percentages): a 5 px bar at y 153 sweeps 0 → value %, then stays.
-  - **rise** — pages 6, 7, 9, 12, 14 (temps, UV): value settles from 24 px below.
-  - **ticker** — pages 16–19 (markets): value slides in from the trend side; the arrow pulses twice.
+  - **fade** — pages 6, 7, 9, 12, 14 (temps, UV) and 16–19 (markets): value brightens 32 % → 100 %.
+  - **ticker** — pages 16–19: the trend arrow pulses twice on entry (value itself does not move).
+  - No animation moves the big value in space: the display has a 2-band buffer (50 %, 55 kB) and no
+    full framebuffer, so a sliding value tears at the band seam; colour-only changes do not tear.
   - **alarm pulse** — any warn/crit value breathes at ~0.9 Hz while the page is in alarm.
   - **art wipe** — ART page wipes left → right over 0.6 s after page entry.
-  - Measured draw cost on the C6: ~160 ms per full frame on a data page, ~500 ms on the ART page
-    (the art page is therefore not redrawn on the 600 ms dwell tick).
+  - Measured draw cost on the C6 (6-band default buffer): ~160 ms per full frame on a data page,
+    ~500 ms on the ART page; with `buffer_size: 50%` the lambda runs twice per frame instead of six
+    times and only two flush seams exist. The art page is not redrawn on the 600 ms dwell tick.
 - Art page: the picture is prefetched one page early (at page 18) so it is loaded on arrival; the
   buffer is released again on leaving the art page (110 kB frame on a ~140 kB free heap).
 
