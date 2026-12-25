@@ -335,20 +335,11 @@ display:
       }
       if (pg == art_pg) {
         id(g_was_art) = true;
-        // Daily art page: full-bleed picture, nothing else. It is prefetched one page early, so
-        // it is normally already loaded on arrival and wipes in left -> right over 0.6 s.
+        // Daily art page: full-bleed picture, nothing else. Prefetched one page early so it is
+        // loaded on arrival; drawn once, no animation (the owner does not want motion on the
+        // image, and a wipe tears at the band seam).
         if (id(art_img).is_loaded()) {
-          float wp = (float) (millis() - id(last_adv_ms)) / 600.0f;
-          if (wp >= 1.0f) {
-            it.image(0, 0, id(art_img));
-          } else {
-            int cw = (int) (320.0f * wp);
-            if (cw > 0) {
-              it.start_clipping(0, 0, cw, 172);
-              it.image(0, 0, id(art_img));
-              it.end_clipping();
-            }
-          }
+          it.image(0, 0, id(art_img));
         } else {
           it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "NO ART YET");
         }
@@ -494,16 +485,14 @@ display:
             break;
         }
 
-        // Intro motion: no geometry motion on the 92 px value — the panel has no full
-        // framebuffer (see display buffer_size), so a sliding value tears at the band seam.
-        // roll (0-4): money counts up | fill (5,8,10,11,13,15): bar sweeps, value static
-        // fade (6,7,9,12,14 and markets 16-19): value brightens 32 % -> 100 %, arrow pulses.
+        // Intro motion lives only inside ONE band (top = rows 0-85, bottom = rows 86-171):
+        // there is no full framebuffer, so anything that changes pixels across the row-86 seam
+        // shows it. The 92 px value (rows ~57-150), the stripe and the label must not animate.
+        //   underline sweep (money 0-4): accent rule under the label, top band
+        //   fill sweep (5,8,10,11,13,15): bar at y 153, bottom band
+        //   arrow pulse (16-19, trend block): top band
         bool is_fill = (p == 5 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15);
-        bool is_fade = (p == 6 || p == 7 || p == 9 || p == 12 || p == 14 || p >= 16);
-        float vk = is_fade ? (0.32f + 0.68f * ie) : 1.0f;
-        if (p <= 4) {
-          money(av * ie);
-        }
+        bool is_under = (p <= 4);
 
         // Stale = value not heard from within its own expected change cadence (set 2026-12-24).
         bool stale = false;
@@ -525,19 +514,19 @@ display:
           bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 7200UL);
           if (old_feed) stale = true;
         }
+        // No pulse/fade on the value: it crosses the band seam (the red RGB LED already pulses
+        // on a critical threshold).
         Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
-        // Alarm pulse: warn/crit values breathe at ~0.9 Hz for as long as the page is in alarm.
-        if (warn_flag || crit_flag) {
-          float ph = (millis() % 100000UL) / 1000.0f;
-          vk *= 0.62f + 0.38f * (0.5f + 0.5f * cosf(2.0f * 3.14159265f * 0.9f * ph));
-        }
-        // Intro fade-in for the rise/ticker pages (colour only: identical pixels change, no tear).
-        if (vk < 0.999f)
-          vcol = Color((uint8_t) (vcol.r * vk), (uint8_t) (vcol.g * vk), (uint8_t) (vcol.b * vk));
 
         it.filled_rectangle(0, 0, 6, 172, accent);
         it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
+        // Money pages: accent rule under the label sweeps left -> right on page entry (top band).
+        if (is_under) {
+          int uw = (int) ((304 - 16) * ie);
+          if (uw > 0)
+            it.filled_rectangle(16, 46, uw, 3, accent);
+        }
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
         // The main font steps down (92 -> 76 -> 60 px) if the string would overrun the 304 px safe width.
@@ -657,14 +646,17 @@ interval:
               return id(page_idx) != n - 1;
           then:
             - component.update: lcd
-  # Intro animation frames (roll/rise/fill/ticker/wipe): only in the first 1.3 s of a page.
-  # 300 ms cadence: a full-frame draw costs ~160 ms on a data page (measured), so 150 ms left
-  # the loop with no idle time; 300 ms gives ~4 frames and ~50 % duty.
+  # Intro animation frames (underline sweep, fill sweep, arrow pulse): first 1.3 s of a data
+  # page only. 300 ms cadence (~4 frames): a frame is ~65 ms with the 2-band buffer.
   - interval: 300ms
     then:
       - if:
           condition:
-            lambda: 'return (millis() - id(last_adv_ms)) < 1300;'
+            lambda: |-
+              int n = 21;
+              auto t = id(ha_time).now();
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+              return id(page_idx) != n - 1 && (millis() - id(last_adv_ms)) < 1300;
           then:
             - component.update: lcd
   # RGB status lamp: festive effect on a special day, else status colours
