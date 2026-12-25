@@ -288,7 +288,12 @@ binary_sensor:
               auto t = id(ha_time).now();
               if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
               id(page_idx) = (id(page_idx) + 1) % n;
-              if (id(page_idx) == n - 1) { id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis())); id(art_img).update(); }
+              // Prefetch the art one page before the art page (~6 s), so it is loaded on arrival;
+              // re-fetch on arrival only if the prefetch did not deliver.
+              if (id(page_idx) == n - 2 || (id(page_idx) == n - 1 && !id(art_img).is_loaded())) {
+                id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis()));
+                id(art_img).update();
+              }
               id(last_adv_ms) = millis();
               id(led_fx_mode) = 2;
               id(led_fx_until) = millis() + 200;
@@ -325,9 +330,20 @@ display:
       }
       if (pg == art_pg) {
         id(g_was_art) = true;
-        // Daily art page: full-bleed picture, nothing else.
+        // Daily art page: full-bleed picture, nothing else. It is prefetched one page early, so
+        // it is normally already loaded on arrival and wipes in left -> right over 0.6 s.
         if (id(art_img).is_loaded()) {
-          it.image(0, 0, id(art_img));
+          float wp = (float) (millis() - id(last_adv_ms)) / 600.0f;
+          if (wp >= 1.0f) {
+            it.image(0, 0, id(art_img));
+          } else {
+            int cw = (int) (320.0f * wp);
+            if (cw > 0) {
+              it.start_clipping(0, 0, cw, 172);
+              it.image(0, 0, id(art_img));
+              it.end_clipping();
+            }
+          }
         } else {
           it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "NO ART YET");
         }
@@ -353,6 +369,14 @@ display:
         int p = occ.nlines > 0 ? pg - 1 : pg;
         int grp = p < 6 ? 0 : (p < 11 ? 1 : (p < 16 ? 2 : 3));
         accent = grp == 0 ? c_ai : (grp == 1 ? c_wx : (grp == 2 ? c_lab : c_mkt));
+
+        // Page intro animation: eased 1.2 s progress from page entry (last_adv_ms).
+        // roll: pages 0-4 (money counts up) | fill: 5,8,10,11,13,15 (bar sweeps to %)
+        // rise: 6,7,9,12,14 (value settles from 24 px low) | ticker: 16-19 (slides from trend side)
+        float ip = (float) (millis() - id(last_adv_ms)) / 1200.0f;
+        if (ip > 1.0f) ip = 1.0f;
+        float ie = 1.0f - (1.0f - ip) * (1.0f - ip) * (1.0f - ip);
+        float av = 0.0f;   // numeric value, for the animated pages
 
         const char *label = "";
         char main_s[16], suf_s[8];
@@ -386,22 +410,22 @@ display:
         switch (p) {
           case 0: label = "AI CREDITS LEFT";
             if (id(s_credits).has_state()) {
-              float v = id(s_credits).state; money(v);
+              float v = id(s_credits).state; money(v); av = v;
               if (v < 20.0f) warn_flag = true;
               if (v < 10.0f) crit_flag = true;
             }
             break;
           case 1: label = "AI SPEND TODAY";
-            if (id(s_day).has_state()) money(id(s_day).state); break;
+            if (id(s_day).has_state()) { av = id(s_day).state; money(av); } break;
           case 2: label = "AI SPEND HOUR";
-            if (id(s_hour).has_state()) money(id(s_hour).state); break;
+            if (id(s_hour).has_state()) { av = id(s_hour).state; money(av); } break;
           case 3: label = "AI SPEND WEEK";
-            if (id(s_week).has_state()) money(id(s_week).state); break;
+            if (id(s_week).has_state()) { av = id(s_week).state; money(av); } break;
           case 4: label = "AI SPEND MONTH";
-            if (id(s_month).has_state()) money(id(s_month).state); break;
+            if (id(s_month).has_state()) { av = id(s_month).state; money(av); } break;
           case 5: label = "AI TOTAL USED";
             if (id(s_usage).has_state() && id(s_total).has_state() && id(s_total).state > 0) {
-              float v = id(s_usage).state / id(s_total).state * 100.0f; pct(v);
+              float v = id(s_usage).state / id(s_total).state * 100.0f; pct(v); av = v;
               if (v >= 90.0f) warn_flag = true;
             }
             break;
@@ -410,7 +434,7 @@ display:
           case 7: label = "FEELS LIKE";
             if (id(s_feels).has_state()) deg1(id(s_feels).state); break;
           case 8: label = "HUMIDITY";
-            if (id(s_humidity).has_state()) pct(id(s_humidity).state); break;
+            if (id(s_humidity).has_state()) { av = id(s_humidity).state; pct(av); } break;
           case 9: label = "UV INDEX";
             if (id(s_uv).has_state()) {
               float v = id(s_uv).state; plain(v);
@@ -419,10 +443,10 @@ display:
             }
             break;
           case 10: label = "RAIN CHANCE";
-            if (id(s_rain).has_state()) pct(id(s_rain).state); break;
+            if (id(s_rain).has_state()) { av = id(s_rain).state; pct(av); } break;
           case 11: label = "NAS DISK USED";
             if (id(s_nas).has_state()) {
-              float v = id(s_nas).state; pct(v);
+              float v = id(s_nas).state; pct(v); av = v;
               if (v >= 85.0f) warn_flag = true;
               if (v >= 92.0f) crit_flag = true;
             }
@@ -435,7 +459,7 @@ display:
             break;
           case 13: label = "PROXMOX MEM";
             if (id(s_pvemem).has_state()) {
-              float v = id(s_pvemem).state; pct(v);
+              float v = id(s_pvemem).state; pct(v); av = v;
               if (v >= 85.0f) warn_flag = true;
               if (v >= 92.0f) crit_flag = true;
             }
@@ -449,7 +473,7 @@ display:
             break;
           case 15: label = "ECOFLOW BATT";
             if (id(s_eco).has_state()) {
-              float v = id(s_eco).state; pct(v);
+              float v = id(s_eco).state; pct(v); av = v;
               if (v < 30.0f) warn_flag = true;
               if (v < 15.0f) crit_flag = true;
             }
@@ -463,6 +487,19 @@ display:
           case 19: label = "BITCOIN";
             if (id(g_btc_p) > 0) { snprintf(main_s, sizeof(main_s), "$%.0f", id(g_btc_p)); }
             break;
+        }
+
+        // Intro motion for the value: roll (money counts up), rise (settles from below),
+        // ticker (slides in from the trend side). Fill pages animate the bar, not the text.
+        bool is_fill = (p == 5 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15);
+        int ady = 0;
+        if (p <= 4) {
+          money(av * ie);
+        } else if (p == 6 || p == 7 || p == 9 || p == 12 || p == 14) {
+          ady = (int) ((1.0f - ie) * 24.0f);
+        } else if (p >= 16) {
+          float d0 = p == 16 ? id(g_gold_d) : (p == 17 ? id(g_silver_d) : (p == 18 ? id(g_plat_d) : id(g_btc_d)));
+          ady = (int) ((1.0f - ie) * 26.0f * (d0 > 0.05f ? 1.0f : (d0 < -0.05f ? -1.0f : 0.0f)));
         }
 
         // Stale = value not heard from within its own expected change cadence (set 2026-12-24).
@@ -486,6 +523,12 @@ display:
           if (old_feed) stale = true;
         }
         Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
+        // Alarm pulse: warn/crit values breathe at ~0.9 Hz for as long as the page is in alarm.
+        if (warn_flag || crit_flag) {
+          float ph = (millis() % 100000UL) / 1000.0f;
+          float k = 0.62f + 0.38f * (0.5f + 0.5f * cosf(2.0f * 3.14159265f * 0.9f * ph));
+          vcol = Color((uint8_t) (vcol.r * k), (uint8_t) (vcol.g * k), (uint8_t) (vcol.b * k));
+        }
 
         it.filled_rectangle(0, 0, 6, 172, accent);
         it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
@@ -511,20 +554,35 @@ display:
           total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
         }
         int vx = 6 + (314 - 6 - total) / 2;
-        int yb = base_y;
+        int yb = base_y + ady;
         it.printf(vx, yb, vf, vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
         if (bw2 > 0)
           it.printf(vx + bw1 + vgap, yb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", suf_s);
+
+        // Fill sweep: thin bar under the value grows 0 -> value% over the intro, then stays.
+        if (is_fill) {
+          float pct_v = av < 0.0f ? 0.0f : (av > 100.0f ? 100.0f : av);
+          it.filled_rectangle(16, 153, 288, 5, track);
+          int fillw = (int) (288.0f * ie * pct_v / 100.0f);
+          if (fillw > 0)
+            it.filled_rectangle(16, 153, fillw, 5, accent);
+        }
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review)
         if (p >= 16) {
           float d = p == 16 ? id(g_gold_d) : (p == 17 ? id(g_silver_d) : (p == 18 ? id(g_plat_d) : id(g_btc_d)));
           Color up_c(74, 222, 128), dn_c(248, 113, 113);
+          // Intro: the arrow pulses twice (grows about its centre) while the price slides in.
+          float tsec = (float) (millis() - id(last_adv_ms)) / 1000.0f;
+          float grow = 1.0f + 0.35f * (1.0f - ie) * fabsf(sinf(2.0f * 3.14159265f * 1.25f * tsec));
+          int tcx = 304, tcy = 21;
+          auto sx = [&](int x) { return tcx + (int) ((x - tcx) * grow); };
+          auto sy = [&](int y) { return tcy + (int) ((y - tcy) * grow); };
           if (d > 0.05f) {
-            it.filled_triangle(296, 30, 312, 30, 304, 12, up_c);   // apex up = rising
+            it.filled_triangle(sx(296), sy(30), sx(312), sy(30), sx(304), sy(12), up_c);   // apex up = rising
             it.printf(288, 8, id(f_label), up_c, TextAlign::TOP_RIGHT, "+%.1f%%", d);
           } else if (d < -0.05f) {
-            it.filled_triangle(296, 12, 312, 12, 304, 30, dn_c);   // apex down = falling
+            it.filled_triangle(sx(296), sy(12), sx(312), sy(12), sx(304), sy(30), dn_c);   // apex down = falling
             it.printf(288, 8, id(f_label), dn_c, TextAlign::TOP_RIGHT, "%.1f%%", d);
           } else {
             it.filled_rectangle(298, 20, 12, 3, unit_col);
@@ -572,12 +630,37 @@ interval:
                 auto t = id(ha_time).now();
                 if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
                 id(page_idx) = (id(page_idx) + 1) % n;
-                if (id(page_idx) == n - 1) { id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis())); id(art_img).update(); }
+                // Prefetch the art one page before the art page (~6 s), so it is loaded on arrival;
+                // re-fetch on arrival only if the prefetch did not deliver.
+                if (id(page_idx) == n - 2 || (id(page_idx) == n - 1 && !id(art_img).is_loaded())) {
+                  id(art_img).set_url("http://homeassistant.local:8123/local/labpanel/art.jpg?t=" + std::to_string(millis()));
+                  id(art_img).update();
+                }
             - component.update: lcd
-  # dwell-bar animation: 10 steps over the 6 s page (cheap enough at ~0.6 s)
+  # dwell-bar animation: 10 steps over the 6 s page (cheap enough at ~0.6 s).
+  # The art page is static after its wipe (no bars, no pulse), and a full-frame draw costs
+  # ~500 ms there (160 ms on a data page: measured), so it is not redrawn on this tick.
   - interval: 600ms
     then:
-      - component.update: lcd
+      - if:
+          condition:
+            lambda: |-
+              int n = 21;
+              auto t = id(ha_time).now();
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 22;
+              return id(page_idx) != n - 1;
+          then:
+            - component.update: lcd
+  # Intro animation frames (roll/rise/fill/ticker/wipe): only in the first 1.3 s of a page.
+  # 300 ms cadence: a full-frame draw costs ~160 ms on a data page (measured), so 150 ms left
+  # the loop with no idle time; 300 ms gives ~4 frames and ~50 % duty.
+  - interval: 300ms
+    then:
+      - if:
+          condition:
+            lambda: 'return (millis() - id(last_adv_ms)) < 1300;'
+          then:
+            - component.update: lcd
   # RGB status lamp: festive effect on a special day, else status colours
   - interval: 150ms
     then:
