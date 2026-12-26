@@ -1433,6 +1433,10 @@ interval:
           float ph = millis() / 1000.0f;
           float r = 0, g = 0, b = 0;
           float lvl = id(led_level).state / 100.0f;
+          // The LED level is a brightness GUIDE: a perceptual curve keeps colour intensity vivid
+          // at lower settings instead of linearly crushing every channel (0.35 -> 0.62, 0.10 ->
+          // 0.35, 1.0 -> 1.0). Alerts/UI flashes set lvl = 1 for full output.
+          float eff = lvl > 0.0f ? powf(lvl, 0.45f) : 0.0f;
           int occ_today = OCC_NONE, off_g = 0;
           if (t.is_valid()) {
             OccInfo oi = occasion_for(t.year, t.month, t.day_of_month);
@@ -1468,7 +1472,7 @@ interval:
             }
             float breath = 0.30f + 0.70f * (0.5f + 0.5f * sinf(ph * 2.4f));
             r *= breath; g *= breath; b *= breath;
-            id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(lvl).perform();
+            id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(eff).perform();
             return;
           }
 
@@ -1645,7 +1649,7 @@ interval:
               r = 0.70f * p; g = 0.78f * p; b = 0.90f * p;
             }
           }
-          id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(lvl).perform();
+          id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(eff).perform();
 
 # ── Data: Home Assistant sensors (pushed over the native API) ────────────────
 sensor:
