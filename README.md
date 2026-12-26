@@ -124,7 +124,7 @@ greeting page is on screen** (fireworks, green & gold wave, amber breath, violet
 
 ### The art page and the microSD card
 
-- The last page shows a full-bleed picture of the day (320×172). It is downloaded to the card
+- The final page of the cycle shows a full-bleed picture of the day (320×172), and a random cached picture appears between each metric section (never two pictures in a row). The daily picture is downloaded to the card
   and kept in raw RGB565 (`/sd/art/<name>.jpg` + `.rgb`) so the screen can show it instantly and
   without holding it in RAM.
 - The panel syncs its cache on boot, at 06:00, and when today's picture is missing: it reads

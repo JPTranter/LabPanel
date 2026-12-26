@@ -1,6 +1,9 @@
 # LabPanel — what every page shows
 
-Reviewed 2026-12-26 (2nd pass). 30 pages, 6 s each (31 on a special day).
+Reviewed 2026-12-26 (3rd pass). 34 pages, 6 s each (35 on a special day). Layout in `layout.h`:
+0 clock · [1 greeting on special days] · sunrise · sunset · weather · **ART** · AI (7) · **ART** ·
+weather (7) · **ART** · HomeLab (6) · **ART** · markets (5) · **ART (today's picture)**.
+Divider art pages show a random cached picture (never the previous one); art pages are never adjacent.
 Boot order: 0 clock (date + `HH:MM`:SS) · 1 greeting on a special day only (with occasion icon) ·
 sunrise · sunset (`HH:MM` + sun icon) · weather type (word + icon from
 `sensor.ha_weather_local_icon_descriptor_0`) · 25 metrics (0–24 below) · ART last.
@@ -34,7 +37,8 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz; NB3 silver-bar sprite beside the label | trend arrow |
 | 23 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz; NB3 platinum-bar sprite beside the label; 24 px label face so it clears the trend text | trend arrow |
 | 24 | MARKETS | BITCOIN | `49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
-| page 25 | ART | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Daily sci-fi landscape + older art synced from the NAS | 6 s dwell, static |
+| pages 5/13/21/28 (as offsets) | ART dividers | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Random cached picture different from the previous one; one between each section | 6 s dwell, static |
+| final page | ART | — | picture | today's cached picture (`YYYY-MM-DD.rgb`, downloaded via HA `/local/labpanel/art.jpg` if missing) | Always today's picture | 6 s dwell, static |
 
 ## RGB status LED behaviour
 
