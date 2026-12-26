@@ -22,10 +22,10 @@ z_pcb1 = 5.6
 z_lcd0 = 5.9
 z_lcd1 = 7.36
 
-hx  = 6.64          # USB-end pair 13.28 mm apart
-hx2 = 5.70          # far-end pair 11.40 mm apart (closer together, per the photos)
-hy0 = -(pcb_l / 2) + 2.4
-hy1 = (pcb_l / 2) - 2.4
+hx  = 8.30          # USB-end pair 16.6 mm apart (measured against the 20.32 mm board width)
+hx2 = 7.13          # far-end pair 14.25 mm apart (closer together, per the photos)
+hy0 = -(pcb_l / 2) + 2.0
+hy1 = (pcb_l / 2) - 2.0
 hole_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
 
 # --- PCB (rounded corners, r ~2.2 mm as in the photos) ---
@@ -40,7 +40,7 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.85, z_pcb0 - 1.4, at = [[p[0], p[1], (1.4 + z_pcb0) / 2] for p in hole_xy])
+dev_standoffs = cyl(1.80, z_pcb0 - 1.4, at = [[p[0], p[1], (1.4 + z_pcb0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
 dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in hole_xy])

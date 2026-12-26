@@ -98,13 +98,13 @@ body = body | cut(box(0.7, 0.6, 1.5, at = [-12.25, btn_y + 2.2, btn_z + 0.15]))
 # RST (right side): solid tab with a 1.8 mm pinhole on the nub axis
 body = body | add(box(0.9, 3.4, 2.6, at = [bw / 2 + 0.45, btn_y, btn_z]))
 body = body | cut(cyl(0.9, 3.0, at = [bw / 2 + 0.3, btn_y, btn_z], rot = [0, 90, 0]))
-# the board keeps its four brass standoffs (3.0 mm); measured from the back photos: 2.4 mm in
-# from both short edges, the pair at the USB end 13.28 mm apart and the pair opposite the USB
-# closer together, 11.4 mm apart
-hx  = 6.64          # across half-spacing at the USB end  (13.28 apart)
-hx2 = 5.70          # across half-spacing at the far end  (11.40 apart)
-hy0 = -(pcb_l / 2) + 2.4
-hy1 = (pcb_l / 2) - 2.4
+# the board keeps its four brass standoffs (3.0 mm); calibrated from the back photo against the
+# 20.32 x 32 mm PCB outline: 2.0 mm in from both short edges, the pair at the USB end 16.6 mm
+# apart and the pair opposite the USB closer together, 14.25 mm apart
+hx  = 8.30          # across half-spacing at the USB end  (16.6 apart)
+hx2 = 7.13          # across half-spacing at the far end  (14.25 apart)
+hy0 = -(pcb_l / 2) + 2.0
+hy1 = (pcb_l / 2) - 2.0
 screw_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
 # snap grooves on the outer wall (bezel and back snap beads seat here)
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 6.8, 7.35)
