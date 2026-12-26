@@ -1,11 +1,23 @@
-# LabPanel enclosure shell for Waveshare ESP32-C6-LCD-1.47
-# Front bezel + side walls, open back (board drops in from the back) and open USB end.
-# ASSUMPTIONS taken from the Waveshare dimension drawing and LCD datasheet (no calipers used):
+# LabPanel enclosure — curved front bezel, mid frame, snap-on rear cover (units mm, Z up)
+#
+# Three printed parts (render with --scene):
+#   bezel : curved front shell, pushes on from the FRONT over the frame rim
+#   body  : mid frame holding the LCD (front rebate) and PCB (rear cavity, 4 bosses)
+#   back  : rear cover, pushes on from the REAR; two recessed pockets for 3M removable strips
+#
+# Features:
+#   - front face curved across the width to follow the screen; window, LED aperture at top-right
+#   - reset pinhole through the bottom end wall (bent paper clip), in line with the RESET button
+#   - user button (GPIO9 BOOT): thin flexible membrane made by an outside pocket cut in the right
+#     wall, with a small actuator nub on its inside face — press the plastic, not a rigid cap
+#   - USB-C mouth through the bottom end wall, FPC slot in the top wall
+#
+# ASSUMPTIONS from the Waveshare dimension drawing and LCD datasheet (no calipers used):
 #   PCB 20.32 x 32.00 mm, LCD module 19.39 x 36.28 x 1.46 mm, active area 17.39 x 32.35 mm
 #   PCB thickness 1.2 mm, top-side (back) parts up to 3.0 mm
 #   M2 mounting holes: 13.28 mm apart across, 20.32 mm apart along, 2.40 mm from the USB end
-#   USB-C at the centre of the lower short edge, buttons and TF slot reachable from the open back
-# Print a test piece before a long print: check the LCD rebate and the USB mouth.
+#   USB-C at the centre of the lower short edge; BOOT button on the right edge ~12 mm from the
+#   USB end; RESET button near the lower edge at x ~ +7.5 mm. Measure before a long print.
 units("mm")
 
 # --- board / panel numbers (from Waveshare) ---
@@ -20,51 +32,117 @@ hole_dx = 13.28
 hole_dy = 20.32
 hole_in = 2.40
 
-# --- design parameters ---
-wall     = 2.4
-front    = 1.4
-clr      = 0.30
-reb_d    = 1.7
-cav_d    = 5.2
-win_pad  = 0.25
-led_hole = 4.2
-usb_mouth_w = 16.0
-usb_mouth_l = 6.0
-fpc_slot_w  = 10.0
-fpc_slot_h  = 3.0
-boss_r   = 2.4
-boss_len = 4.0
-screw_d  = 1.7
+# --- outer envelope and walls ---
+W       = 28.0        # outer width (covers)
+L       = 44.0        # outer length (covers)
+rc      = 6.0         # outer corner radius
+cover_w = 1.6         # cover skirt wall
+body_w  = 1.6         # body wall
+gap     = 0.25        # sliding clearance cover-over-body
+clr     = 0.30        # board clearance
 
-in_w    = pcb_w + 2 * clr
-reb_w   = lcm_w + 2 * clr
-in_l    = lcm_l + 2 * clr
-out_w   = in_w + 2 * wall
-out_l   = in_l + 2 * wall
-out_d   = front + reb_d + cav_d
-win_w   = aa_w + 2 * win_pad
-win_l   = aa_l + 2 * win_pad
-z_face  = out_d - front
-z_reb   = z_face - reb_d
+bw      = W - 2 * cover_w - 2 * gap      # 24.3 body outer width
+bl      = L - 2 * cover_w - 2 * gap      # 40.3 body outer length
+biw     = bw - 2 * body_w                # 21.1 body cavity width
+bil     = bl - 2 * body_w                # 37.1 body cavity length
 
-# --- shell ---
-shell_body = box(out_w, out_l, out_d, at = [0, 0, out_d / 2])
-  | cut(box(in_w + 2 * wall + 4, wall * 2 + 4, out_d + 4), at = [0, -(out_l / 2), out_d / 2])
-  | cut(box(in_w, in_l, cav_d + 2), at = [0, 0, (cav_d - 1) / 2])
-  | cut(box(reb_w, in_l, reb_d + 0.2), at = [0, 0, z_reb + reb_d / 2])
-  | cut(box(win_w, win_l, reb_d + front + 4), at = [0, 0, z_reb])
-  | cut(box(usb_mouth_w, usb_mouth_l + wall, out_d + 4), at = [0, -(out_l / 2) + usb_mouth_l / 2, out_d / 2])
-  | cut(box(led_hole, led_hole, front + 4), at = [win_w / 2 + 1.6, win_l / 2 + 0.7, out_d])
-  | cut(box(wall + 4, led_hole + 0.6, led_hole - 1.2), at = [out_w / 2, win_l / 2 + 0.7, z_face - 0.4])
-  | cut(box(fpc_slot_w, wall + 4, fpc_slot_h), at = [0, out_l / 2, z_reb + 1.2])
+win_w   = aa_w + 2 * 0.25
+win_l   = aa_l + 2 * 0.25
+reb_w   = lcm_w + 0.6
+reb_l   = lcm_l + 0.6
 
+# --- Z stack ---
+z_back_plate = 1.8                      # back cover plate thickness (outer face z = 0)
+z_body0      = 2.0                      # body bottom (inside back cover)
+z_body1      = 9.7                      # body top rim (rests under the bezel crown)
+z_reb0       = 7.0                      # LCD rebate floor
+z_reb1       = 8.5                      # LCD rebate top (LCD 1.46 thick)
+z_crown0     = 9.7                      # curved crown underside at the edges
+z_crown1     = 12.2                     # curved crown peak at x = 0
+crown_sag    = 1.0                      # crown drop at x = +/-W/2
+
+# ============================ helper outlines ============================
+def plan(w, l, r) = extrude2d(rect2d(w, l, r = r, segs = 8), 0, 1)
+def plan_at(w, l, r, z0, z1) = extrude2d(rect2d(w, l, r = r, segs = 8), z0, z1)
+
+# ============================ BODY (mid frame) ============================
+body = plan_at(bw, bl, rc - cover_w - gap, z_body0, z_body1)
+body = body | cut(plan_at(biw, bil, 3.0, 1.5, z_reb0))                 # PCB cavity from the rear
+body = body | cut(plan_at(reb_w, reb_l, 1.6, z_reb0, z_reb1))          # LCD rebate from the front
+body = body | cut(plan_at(win_w, win_l, 1.2, z_reb1 - 0.2, 11.5))      # front opening to the window
+# USB-C mouth through the bottom end wall
+body = body | cut(box(16.0, 4.0, 6.0, at = [0, -bl / 2, 3.4]))
+# FPC slot in the top wall
+body = body | cut(box(10.0, 4.0, 3.0, at = [0, bl / 2, 7.9]))
+# reset pinhole through the bottom end wall (bent paperclip -> RESET button)
+body = body | cut(cyl(0.8, 6.0, at = [7.5, -bl / 2 + 2.0, 5.6], rot = [90, 0, 0]))
+# 4 mounting bosses (PCB fixing, M2)
 hx = hole_dx / 2
 hy0 = -(pcb_l / 2) + hole_in
 hy1 = hy0 + hole_dy
+boss_z0 = 2.0
+boss_z1 = 4.8
+boss_zc = (boss_z0 + boss_z1) / 2.0
+boss_at = [[hx, hy0, boss_zc], [-hx, hy0, boss_zc], [hx, hy1, boss_zc], [-hx, hy1, boss_zc]]
+body = body | add(cyl(2.4, boss_z1 - boss_z0, at = boss_at))
+# ribs tie each boss to the side wall so the frame prints as one shell
+rib_x = (biw / 2 + hx) / 2.0
+rib_w = biw / 2 - hx + 1.0
+body = body | add(box(rib_w, 2.0, boss_z1 - boss_z0, at = [[rib_x, hy0, boss_zc], [-rib_x, hy0, boss_zc],
+                                                              [rib_x, hy1, boss_zc], [-rib_x, hy1, boss_zc]]))
+body = body | cut(cyl(0.85, boss_z1 - boss_z0 + 1.0, at = boss_at))
+# snap grooves on the outer wall (bezel and back beads seat here)
+body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 7.9, 8.6)
+                  | cut(plan_at(bw - 0.6, bl - 0.6, rc - cover_w - gap - 0.3, 7.8, 8.7)))
+body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 3.5, 4.3)
+                  | cut(plan_at(bw - 0.6, bl - 0.6, rc - cover_w - gap - 0.3, 3.4, 4.4)))
+# user-button membrane: outside pocket leaves 0.45 mm flexible wall, with an inner nub
+btn_y = -12.0
+btn_z = 5.3
+body = body | cut(box(2.2, 9.0, 5.0, at = [bw / 2 - 0.45 + 0.0, btn_y, btn_z]))   # pocket from outside
+body = body | add(cyl(1.2, 1.0, at = [bw / 2 - body_w - 0.5, btn_y, btn_z], rot = [0, 90, 0]))
 
-shell_body = shell_body
-  | union(cyl(boss_r, boss_len, at = [(hx, hy0, z_reb - boss_len / 2), (-hx, hy0, z_reb - boss_len / 2), (hx, hy1, z_reb - boss_len / 2), (-hx, hy1, z_reb - boss_len / 2)]))
-  | cut(cyl(screw_d / 2, boss_len + 1.0, at = [(hx, hy0, z_reb - boss_len / 2), (-hx, hy0, z_reb - boss_len / 2), (hx, hy1, z_reb - boss_len / 2), (-hx, hy1, z_reb - boss_len / 2)]))
+# ============================ BEZEL (curved front) ============================
+# curved crown slab: xz profile with an arc top and flat underside, extruded along y
+crown_pts = [[-W / 2, z_crown0]]
+  + [[-W / 2 + i * (W / 12.0), z_crown1 - crown_sag * ((-W / 2 + i * (W / 12.0)) / (W / 2)) ** 2] for i in range(13)]
+  + [[W / 2, z_crown0]]
+_crown = extrude2d(crown_pts, -L / 2, L / 2, plane = "xz")
+_crown = _crown | intersect(plan_at(W, L, rc, 0, 14))
+# skirt that slides over the body front rim
+_skirt = plan_at(W, L, rc, 7.8, 10.6) | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 7.5, 11))
+bezel = _crown | add(_skirt)
+bezel = bezel | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 7.0, 9.75))  # interior hollow
+bezel = bezel | cut(plan_at(win_w, win_l, 1.2, 8.0, 14.0))                                 # LCD window
+# LED aperture, top-right of the window, through the curved crown
+bezel = bezel | cut(box(3.6, 3.6, 5.0, at = [win_w / 2 + 2.2, win_l / 2 + 1.9, 11.0]))
+bezel = bezel | cut(box(2.0, 4.5, 2.6, at = [W / 2 - 0.2, win_l / 2 + 1.9, 10.8]))        # side light opening
+# reset pinhole through the bezel bottom skirt (aligned with the body hole)
+bezel = bezel | cut(cyl(0.8, 6.0, at = [7.5, -L / 2 + 2.0, 5.6], rot = [90, 0, 0]))
+# keep the bezel skirt clear of the button membrane and USB/reset zone
+# snap bead on the bezel inner wall (friction fit; no tools)
+bezel = bezel | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 8.05, 8.45)
+                    | cut(plan_at(bw - 0.45, bl - 0.45, rc - cover_w - gap - 0.12, 8.0, 8.5)))
 
-enclosure = shell_body
-section(enclosure, z_reb + 0.1)
+# ============================ BACK COVER (snap on from rear) ============================
+back = plan_at(W, L, rc, 0, z_back_plate)
+_back_skirt = plan_at(W, L, rc, z_back_plate, 4.3) | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 1.6, 4.6))
+back = back | add(_back_skirt)
+# USB mouth + reset pinhole through the back skirt end wall
+back = back | cut(box(16.0, 4.0, 6.0, at = [0, -L / 2 + 1.0, 3.4]))
+back = back | cut(cyl(0.8, 6.0, at = [7.5, -L / 2 + 2.0, 5.6], rot = [90, 0, 0]))
+# two recessed pockets for 3M removable tape strips on the outer rear face
+tape_w = 32.0
+tape_l = 10.0
+back = back | cut([extrude2d(rect2d(tape_w, tape_l, r = 1.6, segs = 6), -0.1, 0.85, plane = "xy")
+                   | move(0, ty, 0) for ty in [-11.5, 11.5]])
+# snap bead on the back inner wall
+back = back | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 3.75, 4.15)
+                  | cut(plan_at(bw - 0.45, bl - 0.45, rc - cover_w - gap - 0.12, 3.7, 4.2)))
+
+# ============================ assembly ============================
+# park the three parts in assembled positions; separate export names for glTF/STEP
+bezel = bezel | group("bezel")
+back  = back  | group("back")
+
+section(body, 5.3)
