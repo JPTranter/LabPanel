@@ -7,7 +7,7 @@ Art dividers sit between sections; each shows a random cached picture that is no
 and not today's picture; art pages are never adjacent; the final page is always today's picture.
 Boot order: 0 clock (date + `HH:MM`:SS) · 1 greeting on a special day only (with occasion icon) ·
 sunrise · sunset (`HH:MM` + sun icon) · weather type (word + icon from
-`sensor.ha_weather_local_icon_descriptor_0`) · 25 metrics (0–24 below) · ART last.
+`<weather text entity>`) · 25 metrics (0–24 below) · ART last.
 Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** (7–13), amber
 **HOMELAB** (14–19), violet **MARKETS** (20–24).
 
@@ -19,17 +19,17 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 3 | AI | AI SPEND WEEK | `$1.56` | `sensor.openrouter_spend_week` | OpenRouter spend this week | — |
 | 4 | AI | AI SPEND MONTH | `$47.90` | `sensor.openrouter_spend_month` | OpenRouter spend this month | — |
 | 6 | AI | AI BUDGET USED | `1.2%` | feed `aibudget.pct` — OpenRouter `GET /api/v1/auth/key` → `budgets[]` (workspace scope, live limit + reset interval) | % of the current OpenRouter budget used (e.g. $10/day; a changed limit or duration is picked up on the next 15 min feed); one decimal, never a trailing `.0` (5.0 → `5%`) | amber ≥ 80 %, red ≥ 100 %; feed > 6 h stale |
-| 7 | WEATHER | OUTSIDE TEMP | `20°` | `sensor.local_temp` | Outside temperature | — |
-| 8 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
-| 9 | WEATHER | HUMIDITY | `66%` | `sensor.local_humidity` | Relative humidity | — |
-| 10 | WEATHER | DEW POINT | `12.5°` | `sensor.local_dew_point` | Dew point (°C) | — |
-| 11 | WEATHER | UV MAX TODAY | `6.5` | feed `uv.max` (Open-Meteo daily `uv_index_max`, cloud-adjusted, local) | Today's forecast PEAK UV index. Replaces the HA BoM sensor (`uv_max_index_0`), whose forecast is clear-sky based and read 13 on a 95 %-cloud day | amber ≥ 8, red ≥ 11; feed > 6 h stale |
-| 12 | WEATHER | RAIN CHANCE | `69%` | `sensor.ha_weather_local_rain_chance_0` | Forecast chance of rain today | — |
-| 13 | WEATHER | AIR PM2.5 | `10` + stacked fraction `mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, local) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Unit drawn as a two-line fraction (mcg over a bar over m³) beside the value; the font has no µ glyph so mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
-| 14 | HOMELAB | NAS DISK USED | `62%` | `sensor.nas_volume_1_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |
+| 7 | WEATHER | OUTSIDE TEMP | `20°` | `<outside temp entity>` | Outside temperature | — |
+| 8 | WEATHER | FEELS LIKE | `12.8°` | `<feels-like entity>` | Apparent temperature | — |
+| 9 | WEATHER | HUMIDITY | `66%` | `<humidity entity>` | Relative humidity | — |
+| 10 | WEATHER | DEW POINT | `12.5°` | `<dew-point entity>` | Dew point (°C) | — |
+| 11 | WEATHER | UV MAX TODAY | `6.5` | feed `uv.max` (Open-Meteo daily `uv_index_max`, cloud-adjusted, configured location) | Today's forecast PEAK UV index. Replaces the HA BoM sensor (`uv_max_index_0`), whose forecast is clear-sky based and read 13 on a 95 %-cloud day | amber ≥ 8, red ≥ 11; feed > 6 h stale |
+| 12 | WEATHER | RAIN CHANCE | `69%` | `<rain chance entity>` | Forecast chance of rain today | — |
+| 13 | WEATHER | AIR PM2.5 | `10` + stacked fraction `mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, configured location) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Unit drawn as a two-line fraction (mcg over a bar over m³) beside the value; the font has no µ glyph so mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
+| 14 | HOMELAB | NAS DISK USED | `62%` | `sensor.nas_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |
 | 15 | HOMELAB | NAS TEMP | `52°` | `sensor.nas_temperature` | nas chassis/drive temperature | amber ≥ 55 °C |
-| 16 | HOMELAB | HOMELAB MEM | `78%` | `sensor.homelab_memory_used` | Home-lab host (Proxmox) memory used | amber ≥ 85 %, red ≥ 92 % |
-| 17 | HOMELAB | HOMELAB CPU | `37°` | `sensor.homelab_cpu_temp` | Home-lab host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
+| 16 | HOMELAB | HOMELAB MEM | `78%` | `<mem used entity>` | Home-lab host (Proxmox) memory used | amber ≥ 85 %, red ≥ 92 % |
+| 17 | HOMELAB | HOMELAB CPU | `37°` | `<cpu temp entity>` | Home-lab host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
 | 18 | HOMELAB | UPS BATT | `99%` | any HA battery-charge sensor of a UPS / battery backup (reference build: `sensor.ecoflow_river_3_plus_…_charge_level`) | Battery charge of the UPS / backup supply | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
 | 19 | HOMELAB | SD CARD USED | `780 KB` / `0.5%` | `sd_raw` component (esp_vfs_fat_info used/total) | Share of the SD card used by the art cache. Below 0.1 % the raw used size is shown in KB/MB (a few pictures are ~0.005 % of a 16 GB card); otherwise percent with one decimal, no trailing `.0` | amber ≥ 90 %; never stale |
 | 20 | MARKETS | AUD TO USD | `0.6517` | feed `fx` (frankfurter.app `from=AUD&to=USD`, ECB) | 1 AUD in USD, 4 decimals; other pages stay USD | trend arrow vs previous day (feed `fx.d`), same as BTC; first day d = 0 |
@@ -84,7 +84,7 @@ holding stops at the extremes and each new hold reverses direction.
   the panel; the screen draws the `.rgb`).
 - Daily picture from HA `/local/labpanel/art.jpg`; NAS sync from `/local/labpanel/cache/index.txt`
   on boot, 06:00, or when today's picture is missing (missing/changed files only, then prune
-  oldest while > 90 % used). feed host `tools/art_sync.py` (daily 06:00 Sydney + boot) copies new
+  oldest while > 90 % used). the feed host `tools/art_sync.py` (daily 06:00 Sydney + boot) copies new
   NAS `*_320.jpg` files into the HA cache and publishes the index.
 - The card has 16 GB; "SD CARD USED" reads 0–1 % until thousands of pictures are cached.
 

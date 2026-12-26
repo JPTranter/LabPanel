@@ -29,17 +29,24 @@ Pages advance automatically every 6 s, in this order:
 | # | Page | Example |
 |---|---|---|
 | 0 | Clock (date + time) | `FRI 26 DEC` / `11:58:31` |
-| 1 | Greeting — **special days only** (icon + message, details below) | `HAPPY` / `BOXING DAY` + gift-box icon |
-| 2 | Sunrise (warm colours, NB3 sunrise icon before the label) | `5:57` |
-| 3 | Sunset (ember colours, NB3 sunset icon before the label) | `8:42` |
-| 4 | Weather type today (word + vector icon) | `SHOWER` |
-| 5–29 | 25 metric pages, 4 colour groups | see below |
-| 30 | Art — full-bleed picture of the day, static | (daily sci-fi landscape) |
+| 1 | Sunrise (warm colours, NB3 sunrise icon before the label) | `5:57` |
+| 2 | Sunset (ember colours, NB3 sunset icon before the label) | `8:42` |
+| 3 | Weather type today (word + vector icon) | `SHOWER` |
+| 4–9 | AI metrics (6) | see below |
+| 10 | Art divider — random cached picture, static | |
+| 11–17 | Weather metrics (7) | see below |
+| 18 | Art divider | |
+| 19–24 | HomeLab metrics (6) | see below |
+| 25 | Art divider | |
+| 26–30 | Markets metrics (5) | see below |
+| 31 | Art — today's full-bleed picture, static | (daily sci-fi landscape) |
 
-Special days insert the greeting at page 1, making 31 pages.
+Special days insert the greeting at page 1 (and shift the rest by one), making 33 pages.
+Art dividers sit between sections; the final page is always today's picture and two pictures are
+never shown back to back.
 
 **Metric groups** — the left stripe, the bottom dwell bars and the LED all follow the group:
-teal **AI** (7 pages) · sky-blue **WEATHER** (7) · amber **HOMELAB** (6) · violet **MARKETS** (5).
+teal **AI** (6 pages) · sky-blue **WEATHER** (7) · amber **HOMELAB** (6) · violet **MARKETS** (5).
 
 Example metric pages: `AI CREDITS LEFT $34.32` · `AI BUDGET USED 1.2%` · `OUTSIDE TEMP 20°` ·
 `UV MAX TODAY 6.5` · `AIR PM2.5 10` (unit drawn as a stacked fraction `mcg` over `m³`) ·
@@ -142,7 +149,7 @@ lost → page scene.
 ### How the data reaches the panel
 
 ```
-  Host / CT (always on)                         HA (e.g. homeassistant.local)              ESP32-C6 panel
+  Host / Feed host (always on)                         HA (e.g. homeassistant.local)              ESP32-C6 panel
   ───────────────────────                       ──────────────────────              ──────────────
   tools/feed_markets.py  ── publish ──> /config/www/labpanel/feed.json ──http──> every 5 min
   tools/feed_art.py      ── publish ──> /config/www/labpanel/art.jpg  ──http──> on the art page
@@ -163,7 +170,7 @@ lost → page scene.
 - Scheduling (systemd timers on the CT in the reference build):
   `labpanel-markets.timer` every 15 min · `labpanel-art.timer` daily 05:40 Australia/Sydney ·
   `labpanel-art_sync.timer` daily 06:00 + 3 min after boot. All `Persistent=true`.
-- Deploy a script change: copy `tools/*.py` to `/opt/labpanel/tools/` on the CT box, and the
+- Deploy a script change: copy `tools/*.py` to `/opt/labpanel/tools/` on the feed host, and the
   systemd unit files to `/etc/systemd/system/` then `systemctl daemon-reload`.
 - Secrets live on the CT in `/etc/labpanel.env` (`OPENROUTER_API_KEY`) and
   `/etc/labpanel-smb.cred` (NAS account, root-only).
@@ -209,7 +216,7 @@ On Windows with ESP-IDF installed under `C:\eidf`:
 ```bash
 unset MSYSTEM MSYSTEM_PREFIX MSYSTEM_CHOST MINGW_PREFIX MINGW_CHOST MINGW_PACKAGE_PREFIX
 export ESPHOME_ESP_IDF_PREFIX='C:\eidf'
-C:/Python314/python.exe -m esphome compile LabPanel.yaml
+python -m esphome compile LabPanel.yaml
 ```
 
 ESPHome does not track `includes:` files for incremental builds: after editing `occasion.h`,
@@ -218,8 +225,8 @@ ESPHome does not track `includes:` files for incremental builds: after editing `
 
 ### Local configuration (never committed)
 
-- `secrets.yaml` (gitignored): `wifi_ssid`, `wifi_password`, `api_encryption_key`, `ota_password`,
-  `ap_password`.
+- `secrets.yaml` (gitignored — copy `secrets.yaml.example`): Wi-Fi and OTA/API keys, the HA
+  `ha_base` host:port for static files, and the Home Assistant `ent_*` entity ids for every page.
 - **Private personal dates and names** (birthdays, anniversary): NOT in this repo. They live in
   the gitignored `personal_dates.h` beside `LabPanel.yaml` — copy `personal_dates.h.example`
   and fill in the month/day/name macros (`PD_BDAY_A_M/_D/_NAME`, `PD_BDAY_B_M/_D/_NAME`,
@@ -230,7 +237,7 @@ ESPHome does not track `includes:` files for incremental builds: after editing `
 
 Values arrive as HA sensor states (native API push) or as feed JSON (markets, air, AI budget).
 See `docs/METRICS.md` for the exact entity id per page. The panel also exposes its own controls
-to HA: `light.labpanel_backlight`, `number.labpanel_led_level` (0–50), the button binary
+to HA: `light.labpanel_backlight`, `number.labpanel_led_level` (0–100), the button binary
 sensor and the usual ESPHome diagnostics.
 
 ### Project layout

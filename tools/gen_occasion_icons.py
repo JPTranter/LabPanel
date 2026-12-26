@@ -53,7 +53,7 @@ def api_key():
     key = os.environ.get("OPENROUTER_API_KEY")
     if key:
         return key
-    for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel/.env")):
+    for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel.env")):
         if os.path.exists(p):
             for line in open(p, encoding="utf-8", errors="ignore"):
                 m = re.match(r"\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)

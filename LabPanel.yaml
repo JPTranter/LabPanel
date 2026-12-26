@@ -8,6 +8,27 @@
 substitutions:
   device_name: labpanel
   device_friendly_name: LabPanel
+  # Site-specific values live in the gitignored secrets.yaml (example: secrets.yaml.example)
+  ha_base: !secret ha_base                      # HA host:port for /local/labpanel/* files
+  ent_sunrise: !secret ent_sunrise
+  ent_sunset: !secret ent_sunset
+  ent_weather: !secret ent_weather              # weather condition text sensor
+  ent_credits: !secret ent_credits
+  ent_usage_total: !secret ent_usage_total
+  ent_spend_day: !secret ent_spend_day
+  ent_spend_hour: !secret ent_spend_hour
+  ent_spend_week: !secret ent_spend_week
+  ent_spend_month: !secret ent_spend_month
+  ent_temp: !secret ent_temp
+  ent_feels: !secret ent_feels
+  ent_humidity: !secret ent_humidity
+  ent_dew: !secret ent_dew
+  ent_rain: !secret ent_rain
+  ent_nas_used: !secret ent_nas_used
+  ent_nas_temp: !secret ent_nas_temp
+  ent_host_mem: !secret ent_host_mem
+  ent_host_temp: !secret ent_host_temp
+  ent_batt: !secret ent_batt                    # UPS / battery charge level sensor
 
 external_components:
   - source:
@@ -65,20 +86,20 @@ http_request:
 
 json:
 
-# Sunrise / sunset times for today (local forecast, ISO 8601 with +11:00 offset)
+# Sunrise / sunset times for today (local forecast, ISO 8601 with offset)
 text_sensor:
   - platform: homeassistant
     id: t_sunrise
     name: Sunrise
-    entity_id: sensor.ha_weather_local_astronomical_sunrise_time_0
+    entity_id: ${ent_sunrise}
   - platform: homeassistant
     id: t_sunset
     name: Sunset
-    entity_id: sensor.ha_weather_local_astronomical_sunset_time_0
+    entity_id: ${ent_sunset}
   - platform: homeassistant
     id: t_wcond
     name: Weather condition
-    entity_id: sensor.ha_weather_local_icon_descriptor_0
+    entity_id: ${ent_weather}
 
 script:
   - id: refresh_feed
@@ -86,7 +107,7 @@ script:
     then:
       - http_request.get:
           id: feed_http
-          url: http://homeassistant.local:8123/local/labpanel/feed.json
+          url: http://${ha_base}/local/labpanel/feed.json
           capture_response: true
           max_response_buffer_size: 2kB
           on_response:
@@ -117,8 +138,8 @@ script:
             then:
               - logger.log: "feed fetch failed"
 
-  # NAS art sync (HA /local/labpanel/cache/: index.txt + <name>.jpg pinned there by feed host
-  # tools/art_sync.py from //nas/photo/LabPanel). Checks index, queues missing or changed
+  # NAS art sync (HA /local/labpanel/cache/: index.txt + <name>.jpg pinned there by the
+  # art_sync tool from the NAS art folder). Checks index, queues missing or changed
   # pictures, downloads them one at a time (art_sync_step), decodes each to .rgb, then prunes
   # the oldest files if the card is more than 90 % full (keeps >= 10 % free).
   - id: art_sync_start
@@ -134,7 +155,7 @@ script:
           then:
             - http_request.get:
                 id: feed_http
-                url: http://homeassistant.local:8123/local/labpanel/cache/index.txt
+                url: http://${ha_base}/local/labpanel/cache/index.txt
                 capture_response: true
                 max_response_buffer_size: 4kB
                 on_response:
@@ -188,7 +209,7 @@ script:
           then:
             - http_request.get:
                 id: feed_http
-                url: !lambda 'return std::string("http://homeassistant.local:8123/local/labpanel/cache/") + id(g_sync_inflight) + ".jpg";'
+                url: !lambda 'return std::string("http://${ha_base}/local/labpanel/cache/") + id(g_sync_inflight) + ".jpg";'
                 capture_response: true
                 max_response_buffer_size: 24kB
                 on_response:
@@ -278,7 +299,7 @@ script:
             - lambda: 'id(g_art_pending) = 0;'
             - http_request.get:
                 id: feed_http
-                url: http://homeassistant.local:8123/local/labpanel/art.jpg
+                url: http://${ha_base}/local/labpanel/art.jpg
                 capture_response: true
                 max_response_buffer_size: 24kB
                 on_response:
@@ -642,7 +663,7 @@ binary_sensor:
           - homeassistant.action:
               action: homeassistant.update_entity
               data:
-                entity_id: "sensor.openrouter_credits_remaining,sensor.openrouter_usage_total,sensor.openrouter_spend_hour,sensor.openrouter_spend_day,sensor.openrouter_spend_week,sensor.openrouter_spend_month"
+                entity_id: "${ent_credits},${ent_usage_total},${ent_spend_hour},${ent_spend_day},${ent_spend_week},${ent_spend_month}"
       - timing:
           - ON for at most 600ms
           - OFF for at most 400ms
@@ -1659,7 +1680,7 @@ interval:
 sensor:
   - platform: homeassistant
     id: s_credits
-    entity_id: sensor.openrouter_credits_remaining
+    entity_id: ${ent_credits}
     on_value:
       then:
         - lambda: |-
@@ -1670,7 +1691,7 @@ sensor:
             if (id(led_fx_mode) == 1) { id(led_fx_mode) = 0; id(led_fx_until) = 0; }
   - platform: homeassistant
     id: s_total
-    entity_id: sensor.openrouter_credits_remaining
+    entity_id: ${ent_credits}
     on_value:
       then:
         - lambda: |-
@@ -1678,7 +1699,7 @@ sensor:
     attribute: total_credits
   - platform: homeassistant
     id: s_usage
-    entity_id: sensor.openrouter_usage_total
+    entity_id: ${ent_usage_total}
     on_value:
       then:
         - lambda: |-
@@ -1687,7 +1708,7 @@ sensor:
               id(g_use_s) = x / id(s_total).state * 100.0f;
   - platform: homeassistant
     id: s_day
-    entity_id: sensor.openrouter_spend_day
+    entity_id: ${ent_spend_day}
     on_value:
       then:
         - lambda: |-
@@ -1695,7 +1716,7 @@ sensor:
             id(g_day_s) = x;
   - platform: homeassistant
     id: s_hour
-    entity_id: sensor.openrouter_spend_hour
+    entity_id: ${ent_spend_hour}
     on_value:
       then:
         - lambda: |-
@@ -1703,7 +1724,7 @@ sensor:
             id(g_hour_s) = x;
   - platform: homeassistant
     id: s_week
-    entity_id: sensor.openrouter_spend_week
+    entity_id: ${ent_spend_week}
     on_value:
       then:
         - lambda: |-
@@ -1711,7 +1732,7 @@ sensor:
             id(g_week_s) = x;
   - platform: homeassistant
     id: s_month
-    entity_id: sensor.openrouter_spend_month
+    entity_id: ${ent_spend_month}
     on_value:
       then:
         - lambda: |-
@@ -1719,70 +1740,70 @@ sensor:
             id(g_month_s) = x;
   - platform: homeassistant
     id: s_outside
-    entity_id: sensor.local_temp
+    entity_id: ${ent_temp}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[7] = millis();
   - platform: homeassistant
     id: s_feels
-    entity_id: sensor.local_temp_feels_like
+    entity_id: ${ent_feels}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[8] = millis();
   - platform: homeassistant
     id: s_humidity
-    entity_id: sensor.local_humidity
+    entity_id: ${ent_humidity}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[9] = millis();
   - platform: homeassistant
     id: s_dew
-    entity_id: sensor.local_dew_point
+    entity_id: ${ent_dew}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[10] = millis();
   - platform: homeassistant
     id: s_rain
-    entity_id: sensor.ha_weather_local_rain_chance_0
+    entity_id: ${ent_rain}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[12] = millis();
   - platform: homeassistant
     id: s_nas
-    entity_id: sensor.nas_volume_1_volume_used
+    entity_id: ${ent_nas_used}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[14] = millis();
   - platform: homeassistant
     id: s_nastemp
-    entity_id: sensor.nas_temperature
+    entity_id: ${ent_nas_temp}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[15] = millis();
   - platform: homeassistant
     id: s_pvemem
-    entity_id: sensor.homelab_memory_used
+    entity_id: ${ent_host_mem}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[16] = millis();
   - platform: homeassistant
     id: s_pvetemp
-    entity_id: sensor.homelab_cpu_temp
+    entity_id: ${ent_host_temp}
     on_value:
       then:
         - lambda: |-
             id(g_seen)[17] = millis();
   - platform: homeassistant
     id: s_eco
-    entity_id: sensor.ups_battery_level
+    entity_id: ${ent_batt}
     on_value:
       then:
         - lambda: |-

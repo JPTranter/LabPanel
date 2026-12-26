@@ -2,13 +2,13 @@
 
 Long files are sent in 3000-byte base64 chunks (Windows ssh command-line limit ~32k).
 """
-import base64, os, shlex, subprocess, sys
+import base64, os, re, shlex, subprocess, sys
 
 CHUNK = 3000
 
 
 def _key_args(key: str | None):
-    """Use an explicit key if it exists (~/.ssh/labpanel on the laptop), else the default identity."""
+    """Use an explicit key if it exists (~/.ssh/labpanel by default), else the default identity."""
     if key is None:
         key = "~/.ssh/labpanel"
     key = os.path.expanduser(key)
@@ -28,7 +28,19 @@ def _guest_sh(script: str, host: str, vmid: int, key: str | None):
     return ok, r.stdout.strip()[-200:], r.stderr.strip()[-200:]
 
 
-def publish(local_path: str, ha_path: str, host: str = "pve.local", vmid: int = 100, key: str | None = None):
+def publish(local_path: str, ha_path: str, host: str | None = None, vmid: int = 100, key: str | None = None):
+    if host is None:
+        host = os.environ.get("LABPANEL_PVE_HOST")
+        if not host:
+            for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel.env")):
+                if os.path.exists(p):
+                    for line in open(p, encoding="utf-8", errors="ignore"):
+                        m = re.match(r"\s*LABPANEL_PVE_HOST\s*=\s*(.+?)\s*$", line)
+                        if m:
+                            host = m.group(1).strip().strip('"').strip("'")
+                    if host:
+                        break
+        host = host or "pve.local"
     raw = open(local_path, "rb").read()
     ok, out, err = _guest_sh(f"mkdir -p $(dirname {ha_path})", host, vmid, key)
     if not ok:

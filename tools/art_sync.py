@@ -5,7 +5,7 @@ The panel's SD card gets its pictures over HTTP from HA /local/labpanel/cache/:
   - <name>.jpg: the 320x172 JPEG (the *_320.jpg file from the NAS)
 The panel compares index.txt with its SD card and downloads only missing or changed files.
 
-Run on feed host (has smbclient + /etc/labpanel-smb.cred): daily at 06:00 Sydney and at boot.
+Run on the always-on feed host (needs smbclient + /etc/labpanel-smb.cred): daily and at boot.
 Only a few new files are published per run (each 20 kB file costs ~7 qm guest-exec calls).
 """
 import os
@@ -13,12 +13,26 @@ import re
 import subprocess
 import sys
 
+
+def _env(key, default=None):
+    """Value from the environment, else ~/.labpanel.env or /etc/labpanel.env."""
+    v = os.environ.get(key)
+    if v:
+        return v
+    for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel.env")):
+        if os.path.exists(p):
+            for line in open(p, encoding="utf-8", errors="ignore"):
+                m = re.match(r"\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", line)
+                if m:
+                    return m.group(1).strip().strip('"').strip("'")
+    return default
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = "/opt/labpanel/artcache"
-SMB_CRED = "/etc/labpanel-smb.cred"
-SMB_SHARE = "//nas.local/photo"
-SMB_FOLDER = "LabPanel"
-HA_DIR = "/mnt/data/supervisor/homeassistant/www/labpanel/cache"
+CACHE = _env("LABPANEL_ART_CACHE", "/opt/labpanel/artcache")
+SMB_CRED = _env("LABPANEL_SMB_CRED", "/etc/labpanel-smb.cred")
+SMB_SHARE = _env("LABPANEL_SMB_SHARE", "//nas/photo")
+SMB_FOLDER = _env("LABPANEL_SMB_FOLDER", "LabPanel")
+HA_DIR = _env("LABPANEL_HA_CACHE", "/mnt/data/supervisor/homeassistant/www/labpanel/cache")
 MAX_NEW_PER_RUN = 6
 
 # smbclient ls line: "  2026-12-25_flying_cars_320.jpg      A    19129  Fri Dec 25 18:40:16 2026"

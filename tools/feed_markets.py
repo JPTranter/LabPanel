@@ -2,9 +2,24 @@
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
+
+
+def _env(key, default=None):
+    """Value from the environment, else ~/.labpanel.env or /etc/labpanel.env."""
+    v = os.environ.get(key)
+    if v:
+        return v
+    for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel.env")):
+        if os.path.exists(p):
+            for line in open(p, encoding="utf-8", errors="ignore"):
+                m = re.match(r"\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", line)
+                if m:
+                    return m.group(1).strip().strip('"').strip("'")
+    return default
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FEED_DIR = os.path.join(os.path.dirname(HERE), "feed")
@@ -41,17 +56,7 @@ def fx():
 def ai_budget():
     """OpenRouter key/workspace budget (GET /api/v1/auth/key -> budgets[]): limit_usd, spend_usd,
     reset_interval. Read fresh every fetch so a changed budget amount/duration is picked up."""
-    import re
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel/.env")):
-            if os.path.exists(p):
-                for line in open(p, encoding="utf-8", errors="ignore"):
-                    m = re.match(r"\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
-                    if m:
-                        key = m.group(1).strip().strip('"').strip("'")
-                if key:
-                    break
+    key = _env("OPENROUTER_API_KEY")
     if not key:
         return None
     req = urllib.request.Request("https://openrouter.ai/api/v1/auth/key",
@@ -78,10 +83,12 @@ def ai_budget():
 
 
 def uv():
-    """Cloud-adjusted UV for local from Open-Meteo: today's forecast maximum and current value.
+    """Cloud-adjusted UV for the configured location from Open-Meteo: today's forecast maximum and current value.
     (BoM's UV forecast is clear-sky based and read 13 on a 95 %-cloud day; the model says ~6.)"""
-    d = get_json("https://api.open-meteo.com/v1/forecast?latitude=-37.93&longitude=145.23"
-                 "&daily=uv_index_max&current=uv_index&timezone=Australia%2FSydney&forecast_days=1")
+    lat, lon = _env("LABPANEL_LAT", "0.0"), _env("LABPANEL_LON", "0.0")
+    tz = _env("LABPANEL_TZ", "UTC").replace("/", "%2F")
+    d = get_json(f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+                 f"&daily=uv_index_max&current=uv_index&timezone={tz}&forecast_days=1")
     daily = (d.get("daily") or {}).get("uv_index_max") or [None]
     cur = (d.get("current") or {}).get("uv_index")
     return {"max": round(float(daily[0]), 1) if daily[0] is not None else None,
@@ -89,10 +96,11 @@ def uv():
 
 
 def air():
-    """Air pollution near local from Open-Meteo (free): PM2.5, PM10, European AQI.
+    """Air pollution at the configured location from Open-Meteo (free): PM2.5, PM10, European AQI.
     Grass/tree pollen are NOT available for Australia (CAMS pollen is Europe only - returns null)."""
+    lat, lon = _env("LABPANEL_LAT", "0.0"), _env("LABPANEL_LON", "0.0")
     d = get_json("https://air-quality-api.open-meteo.com/v1/air-quality"
-                 "?latitude=-37.93&longitude=145.23&current=pm2_5,pm10,european_aqi")
+                 f"?latitude={lat}&longitude={lon}&current=pm2_5,pm10,european_aqi")
     c = d.get("current") or {}
     return {"pm25": c.get("pm2_5"), "pm10": c.get("pm10"), "eaqi": c.get("european_aqi")}
 

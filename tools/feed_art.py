@@ -16,6 +16,20 @@ import time
 import urllib.parse
 import urllib.request
 
+
+def _env(key, default=None):
+    """Value from the environment, else ~/.labpanel.env or /etc/labpanel.env."""
+    v = os.environ.get(key)
+    if v:
+        return v
+    for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel.env")):
+        if os.path.exists(p):
+            for line in open(p, encoding="utf-8", errors="ignore"):
+                m = re.match(r"\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", line)
+                if m:
+                    return m.group(1).strip().strip('"').strip("'")
+    return default
+
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,10 +44,10 @@ HA_JSON = "/mnt/data/supervisor/homeassistant/www/labpanel/art.json"
 W, H = 320, 172
 ASPECT = W / H
 MODEL = "google/gemini-nano-banana-3"
-NAS_DIR = r"//nas/photo/LabPanel"     # Windows UNC path (laptop)
-SMB_CRED = "/etc/labpanel-smb.cred"        # Linux host (Hermes feed host): smbclient credentials
-SMB_SHARE = "//nas.local/photo"
-SMB_FOLDER = "LabPanel"
+NAS_DIR = _env("LABPANEL_NAS_DIR", r"//nas/photo/LabPanel")        # UNC path (Windows)
+SMB_CRED = _env("LABPANEL_SMB_CRED", "/etc/labpanel-smb.cred")      # smbclient credentials file
+SMB_SHARE = _env("LABPANEL_SMB_SHARE", "//nas/photo")
+SMB_FOLDER = _env("LABPANEL_SMB_FOLDER", "LabPanel")
 
 # Scene ideas: landscape sci-fi worlds — water, mountains, planets, cities, flying cars.
 # Written as painterly/photographic language with one palette and something tiny for scale.
@@ -56,7 +70,7 @@ SCENES = [
 def api_key():
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
-        for line in open(os.path.expanduser("~/.labpanel/.env"), encoding="utf-8", errors="ignore"):
+        for line in open(os.path.expanduser("~/.labpanel.env"), encoding="utf-8", errors="ignore"):
             m = re.match(r"\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
             if m:
                 key = m.group(1).strip().strip('"').strip("'")
@@ -103,7 +117,7 @@ def archive(data, meta, ext=".png"):
         with open(paths[ext], "wb") as f:
             f.write(data)
         im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS).save(paths["_320.jpg"], "JPEG", quality=88)
-        meta["archived"] = f"smb://nas.local/photo/{SMB_FOLDER}/{stem}"
+        meta["archived"] = f"smb:{SMB_SHARE}/{SMB_FOLDER}/{stem}"
         with open(paths[".json"], "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1, ensure_ascii=False)
         for suffix, path in paths.items():
