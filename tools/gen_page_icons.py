@@ -43,7 +43,7 @@ PAGES = [
     (15, "nastemp", "a hard drive with a red thermometer beside it"),
     (16, "homelabmem", "a green RAM memory stick with golden pins"),
     (17, "homelabcpu", "a glowing computer microchip CPU with silver pins"),
-    (18, "ecoflow", "a portable power station battery box with a green lightning bolt"),
+    (18, "ups", "a home UPS uninterruptible power supply battery box with a green lightning bolt and charge level bars"),
     (19, "sd", "a blue SD memory card with gold contacts"),
     (20, "audusd", "two currency coins, one gold dollar and one blue, with exchange arrows"),
     (24, "bitcoin", "a golden coin with the letter B shaped like a bitcoin symbol"),

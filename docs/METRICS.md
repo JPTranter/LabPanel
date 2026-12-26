@@ -27,7 +27,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 15 | HOMELAB | NAS TEMP | `52°` | `sensor.nas_temperature` | nas chassis/drive temperature | amber ≥ 55 °C |
 | 16 | HOMELAB | HOMELAB MEM | `78%` | `sensor.homelab_memory_used` | Home-lab host (Proxmox) memory used | amber ≥ 85 %, red ≥ 92 % |
 | 17 | HOMELAB | HOMELAB CPU | `37°` | `sensor.homelab_cpu_temp` | Home-lab host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
-| 18 | HOMELAB | ECOFLOW BATT | `99%` | `sensor.ecoflow_river_3_plus_…_charge_level` | EcoFlow River 3 Plus battery charge | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
+| 18 | HOMELAB | UPS BATT | `99%` | any HA battery-charge sensor of a UPS / battery backup (reference build: `sensor.ecoflow_river_3_plus_…_charge_level`) | Battery charge of the UPS / backup supply | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
 | 19 | HOMELAB | SD CARD USED | `0%` | `sd_raw` component (FAT volume used/total) | Share of the SD card used by the art cache | amber ≥ 90 %; never stale |
 | 20 | MARKETS | AUD TO USD | `0.6517` | feed `fx` (frankfurter.app `from=AUD&to=USD`, ECB) | 1 AUD in USD, 4 decimals; other pages stay USD | trend arrow vs previous day (feed `fx.d`), same as BTC; first day d = 0 |
 | 21 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz; NB3 gold-bar sprite beside the label | trend arrow |
@@ -46,7 +46,7 @@ Page scenes: clock = slow candle-white breath · sunrise = warm glow swelling ·
 fading · weather page = drifting sky-blue wave · **art = glow in the average colour of the picture
 on show** · AI (teal) = breathing, and on AI BUDGET USED the breath speeds up with budget use
 (6 s period at 0 % → 1.5 s at 100 %) · weather metrics = slow blue drift, phase per page ·
-HomeLab (amber) = "lub-dub" heartbeat, EcoFlow page shows charge colour (green/amber/red) ·
+HomeLab (amber) = "lub-dub" heartbeat, UPS page shows charge colour (green/amber/red) ·
 markets = violet base tinted by the page's daily trend (green shimmer up, red down, violet flat).
 
 Special-day choreography (one animation per event): New Year = firework burst hopping colours ·
@@ -93,12 +93,12 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
   06:00–23:00 only, when a page has not heard from its sensor within the sensor's own cadence:
   AI spend/credits 6 h · AI total used 12 h · AI budget 6 h · temp/feels/humidity/dew 2 h ·
   UV/rain 24 h · air PM2.5 6 h · NAS disk 7 d · NAS temp 2 h · HomeLab mem 30 min · HomeLab CPU temp
-  2 h · EcoFlow 24 h · markets/FX feed > 2 h. SD used, clock, sunrise, sunset never stale.
+  2 h · UPS 24 h · markets/FX feed > 2 h. SD used, clock, sunrise, sunset never stale.
   (Each `on_value` stamps `g_seen[metric index]` — keep those indices in step with the metric
   numbering; a mismatch makes a page permanently stale.)
 - Trend: markets ▲/▼ + signed percent top-right.
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
-  18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise
+  18, 19 — bar colour = group accent, warn/crit colour, or UPS battery green/amber/red) · rise
   (7, 8, 10, 11, 13, 15, 17, 24) · ticker (20–23) · alarm pulse.
 - Metric icons (most metric pages, 36×36 placed in front of the label text at the top-left,
   vertically centred on the label; long labels switch to the 24 px face to clear the trend
@@ -108,7 +108,7 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
   circled day · total used = battery gauge · budget = speedometer · temp = thermometer + sun ·
   feels = thermometer + heat glow · humidity = water drop · dew point = drop on leaf · UV = sun ·
   rain = cloud + rain · air = air swirl · NAS disk = hard drive · NAS temp = drive + thermometer ·
-  HomeLab mem = RAM stick · HomeLab CPU = microchip · EcoFlow = power station · SD = SD card ·
+  HomeLab mem = RAM stick · HomeLab CPU = microchip · UPS = power unit · SD = SD card ·
   AUD/USD = two currency coins with exchange arrows · Bitcoin = golden B coin. Metal pages carry
   their own sprite at the top-left (see below); other pages have no corner icon.
 - Special-day icons are **Nano Banana 3 pixel-art sprites** (44×44 RGB565 in `icons_pixel.h`,

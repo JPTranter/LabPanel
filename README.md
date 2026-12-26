@@ -43,7 +43,7 @@ teal **AI** (7 pages) · sky-blue **WEATHER** (7) · amber **HOMELAB** (6) · vi
 
 Example metric pages: `AI CREDITS LEFT $34.32` · `AI BUDGET USED 1.2%` · `OUTSIDE TEMP 20°` ·
 `UV MAX TODAY 13` · `AIR PM2.5 10` (unit drawn as a stacked fraction `mcg` over `m³`) ·
-`HOMELAB MEM 78%` · `ECOFLOW BATT 99%` · `AUD TO USD 0.6517` · `GOLD $3637` · `BITCOIN 49766`.
+`HOMELAB MEM 78%` · `UPS BATT 99%` · `AUD TO USD 0.6517` · `GOLD $3637` · `BITCOIN 49766`.
 Metals (gold/silver/platinum) and most metric pages have a small pixel-art icon in front of the
 label text on the top line (generated with Nano Banana 3). Full list in `docs/METRICS.md`.
 
@@ -57,7 +57,7 @@ label text on the top line (generated with Nano Banana 3). Full list in `docs/ME
   metric are in `docs/METRICS.md`.
 - **Amber `STALE` tag at the top right** = *stale*: that sensor has not reported within its own
   expected cadence (e.g. weather 2 h, market feed 2 h, AI spend 6 h, HomeLab memory 30 min,
-  EcoFlow 24 h). The value stays clearly readable in normal white — the tag just says "this is
+  UPS 24 h). The value stays clearly readable in normal white — the tag just says "this is
   the last known value, do not trust it blindly". Markets pages show an amber `!` instead of
   `STALE` because the trend percentage shares that corner. Staleness only appears daytime
   06:00–23:00, so a quiet overnight sensor does not light up the whole night. It is not an error
@@ -66,7 +66,7 @@ label text on the top line (generated with Nano Banana 3). Full list in `docs/ME
   a dash means flat/unknown.
 - If no data has arrived yet at boot (HA not connected), pages show cached art instead of `--`.
 - Percent pages with a bar: the bar colour is the group colour, or warn/crit colour when in
-  alarm — EcoFlow battery is green when healthy (≥ 30 %), amber < 30 %, red < 15 %.
+  alarm — UPS battery is green when healthy (≥ 30 %), amber < 30 %, red < 15 %.
 
 **Special days** — a greeting page with its own icon and LED animation appears on: New Year,
 Australia Day, Labour Day (VIC), Good Friday, Easter Saturday/Sunday/Monday, ANZAC Day,
@@ -110,7 +110,7 @@ lost → page scene.
 - Clock: slow candle-white breath · Sunrise: warm glow swelling · Sunset: ember fading ·
   Weather page: sky-blue wave · **Art: a glow in the average colour of the picture on show**
 - AI (teal): breathing; on the AI BUDGET USED page the breath speeds up with budget use
-- Weather metrics: slow blue drift · HomeLab (amber): "lub-dub" heartbeat; EcoFlow page shows
+- Weather metrics: slow blue drift · HomeLab (amber): "lub-dub" heartbeat; UPS page shows
   charge colour (green/amber/red) · Markets: violet base tinted by that page's daily trend
   (green shimmer up, red shimmer down, steady violet flat)
 - Any critical threshold: red pulse · Special-day events: one animation each (fireworks, green &

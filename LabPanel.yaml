@@ -948,7 +948,7 @@ display:
               if (v >= 80.0f) crit_flag = true;
             }
             break;
-          case 18: label = "ECOFLOW BATT";
+          case 18: label = "UPS BATT";
             if (id(s_eco).has_state()) {
               float v = id(s_eco).state; pct(v); av = v;
               if (v < 30.0f) warn_flag = true;
@@ -1013,7 +1013,7 @@ display:
           else if (p == 15) lim = 7200000UL;             // NAS temp: 2 h
           else if (p == 16) lim = 1800000UL;             // HomeLab memory: 30 min
           else if (p == 17) lim = 7200000UL;             // HomeLab CPU temp: 2 h
-          else if (p == 18) lim = 86400000UL;            // EcoFlow battery: 24 h
+          else if (p == 18) lim = 86400000UL;            // UPS battery (reference: EcoFlow River 3 Plus): 24 h
           uint32_t seen = id(g_seen)[p];
           if (seen == 0 || (millis() - seen) > lim) stale = true;
           stale = stale && hour >= 6 && hour < 23;
@@ -1131,7 +1131,7 @@ display:
           labpanel_sun_icon(it, 288, 106, c_dusk, false);
 
         // Fill sweep: thin bar under the value grows 0 -> value% over the intro, then stays.
-        // Bar colour shows the state: EcoFlow battery is green when healthy (>=30 %), amber low,
+        // Bar colour shows the state: UPS battery is green when healthy (>=30 %), amber low,
         // red critical; other pages use the group accent unless warn/crit.
         if (is_fill) {
           float pct_v = av < 0.0f ? 0.0f : (av > 100.0f ? 100.0f : av);
@@ -1498,7 +1498,7 @@ interval:
               float p = 0.35f + 0.60f * (0.5f + 0.5f * sinf(ph * 0.9f + (float) m2));
               r = 0.22f * p; g = 0.74f * p; b = 0.97f * p;
             } else if (m2 < 20) {
-              // HomeLab: amber double-beat heartbeat (lub-dub, 1.2 s); the EcoFlow page takes
+              // HomeLab: amber double-beat heartbeat (lub-dub, 1.2 s); the UPS page takes
               // the charge colour instead (green healthy / amber low / red critical)
               float beat = fmodf(ph, 1.2f);
               float p = (beat < 0.12f) ? 1.0f : ((beat > 0.28f && beat < 0.40f) ? 0.80f : 0.22f);
