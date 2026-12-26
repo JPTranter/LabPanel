@@ -1,8 +1,12 @@
-// Special-day logic for LabPanel. Tracked file: no personal dates live here.
-// Personal dates (birthdays, anniversary) come from the gitignored personal_dates.h:
-//   #define PD_BDAY_A_M <M>   #define PD_BDAY_A_D <D>
-//   #define PD_BDAY_B_M <M>  #define PD_BDAY_B_D <D>
-//   #define PD_ANNIV_M <M>   #define PD_ANNIV_D <D>
+// Special-day logic for LabPanel. TRACKED FILE: never put personal dates or names in here.
+// Private dates live only in the gitignored config file personal_dates.h (copy
+// personal_dates.h.example and fill it in):
+//   #define PD_BDAY_A_M <month number>   #define PD_BDAY_A_D <day number>
+//   #define PD_BDAY_A_NAME "<first name shown on the page>"
+//   #define PD_BDAY_B_M <month number>   #define PD_BDAY_B_D <day number>
+//   #define PD_BDAY_B_NAME "<first name shown on the page>"
+//   #define PD_ANNIV_M <month number>    #define PD_ANNIV_D <day number>
+// Any block whose date macro is undefined is simply skipped.
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
@@ -64,10 +68,16 @@ inline OccInfo occasion_for(int y, int m, int d) {
   };
 
 #ifdef PD_BDAY_A_M
-  if (m == PD_BDAY_A_M && d == PD_BDAY_A_D) return {{"HAPPY", "BIRTHDAY", "<NAME_A>"}, 3, FX_BDAY, OCC_BDAY_A};
+#  ifndef PD_BDAY_A_NAME
+#    define PD_BDAY_A_NAME ""
+#  endif
+  if (m == PD_BDAY_A_M && d == PD_BDAY_A_D) return {{"HAPPY", "BIRTHDAY", PD_BDAY_A_NAME}, 3, FX_BDAY, OCC_BDAY_A};
 #endif
 #ifdef PD_BDAY_B_M
-  if (m == PD_BDAY_B_M && d == PD_BDAY_B_D) return {{"HAPPY", "BIRTHDAY", "<NAME_B>"}, 3, FX_BDAY, OCC_BDAY_B};
+#  ifndef PD_BDAY_B_NAME
+#    define PD_BDAY_B_NAME ""
+#  endif
+  if (m == PD_BDAY_B_M && d == PD_BDAY_B_D) return {{"HAPPY", "BIRTHDAY", PD_BDAY_B_NAME}, 3, FX_BDAY, OCC_BDAY_B};
 #endif
 #ifdef PD_ANNIV_M
   if (m == PD_ANNIV_M && d == PD_ANNIV_D) return {{"HAPPY", "ANNIVERSARY", ""}, 2, FX_ANNIV, OCC_ANNIV};

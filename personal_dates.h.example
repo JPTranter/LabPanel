@@ -1,0 +1,15 @@
+// Template for the PRIVATE personal dates config. Copy to personal_dates.h (gitignored) and
+// fill in real values. Never commit personal_dates.h.
+// Occasions with an undefined date macro are skipped (no greeting page that day).
+#pragma once
+// Birthday A
+#define PD_BDAY_A_M 1
+#define PD_BDAY_A_D 1
+#define PD_BDAY_A_NAME "NAME"
+// Birthday B
+#define PD_BDAY_B_M 1
+#define PD_BDAY_B_D 2
+#define PD_BDAY_B_NAME "NAME"
+// Wedding anniversary
+#define PD_ANNIV_M 1
+#define PD_ANNIV_D 3

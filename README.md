@@ -61,7 +61,14 @@ python -m esphome upload LabPanel.yaml --device labpanel.local   # OTA (DHCP: cu
 ```
 
 `secrets.yaml` is local only (gitignored): `wifi_ssid`, `wifi_password`, `api_encryption_key`,
-`ota_password`, `ap_password`. `personal_dates.h` is also gitignored.
+`ota_password`, `ap_password`.
+
+**Private personal dates** (birthdays, anniversary, and the names shown on those pages) are NOT
+in this repo. They live in the gitignored config file `personal_dates.h` beside `LabPanel.yaml`:
+copy `personal_dates.h.example` to `personal_dates.h` and fill in the month/day/name macros
+(`PD_BDAY_A_M/_D/_NAME`, `PD_BDAY_B_M/_D/_NAME`, `PD_ANNIV_M/_D`). Any macro left undefined is
+skipped. Never commit `personal_dates.h`; tracked files (`occasion.h`, docs, tools) must stay
+free of real dates and names.
 
 ## Provenance
 
