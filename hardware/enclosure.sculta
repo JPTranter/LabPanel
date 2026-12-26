@@ -12,17 +12,23 @@
 #   - LED: the WS2812 shines out the SIDE. A round 3.4 mm aperture through the right side wall
 #     (body + bezel skirt, coaxial) at the top-right corner lets the light out sideways as a
 #     flared dot; there is no opening in the front face and no square cut-out
-#   - reset: 1.6 mm pinhole through the bottom end wall for a bent paper clip (in line with RESET)
-#   - user button: outside pocket in the right wall leaves a 0.4 mm flexible membrane with an
+#   - measured from the owner's photos (ruler in frame, 2026-12-26): USB-C is centred on the
+#     lower short edge; RST and BOOT flank it on the SAME short edge, ~7.3 mm in from that edge
+#     and ~3 mm from the two long edges, on the PCB back (component) side
+#   - BOOT button: outside pocket in the BACK COVER leaves a 0.4 mm flexible membrane with an
 #     inner actuator nub (press the plastic, not a rigid cap)
+#   - RESET: 1.8 mm pinhole through the back cover over the RST button for a bent paper clip
+#   - WS2812 LED: shines out the SIDE. Round 3.2 mm aperture through the right wall ~9 mm from
+#     the USB end at LCD height (measured from the photos)
+#   - the board already carries four brass standoffs (3.0 mm assumed) on its back; the back
+#     cover has four counterbored M2 screw holes on the standoff pattern instead of internal bosses
 #   - USB-C mouth through the bottom end wall; FPC slot in the top wall
 #
-# ASSUMPTIONS from the Waveshare dimension drawing and LCD datasheet (no calipers used):
-#   PCB 20.32 x 32.00 mm, PCB 1.2 mm thick, back-side parts up to 3.0 mm
+# ASSUMPTIONS from the Waveshare drawing, LCD datasheet and the owner's photos:
+#   PCB 20.32 x 32.00 mm, PCB 1.2 mm thick, brass standoffs + back-side parts up to 3.0 mm
 #   LCD module 19.39 x 36.28 x 1.46 mm, active area 17.39 x 32.35 mm
 #   M2 holes 13.28 mm apart across, 20.32 mm along, 2.40 mm from the USB end
-#   USB-C at the centre of the lower short edge; BOOT button on the right edge ~11.5 mm from the
-#   USB end; RESET near the lower edge at x ~ +7.5 mm. Measure before a long print.
+#   Check standoff height and the two button centres with calipers before a long print.
 units("mm")
 
 # --- board / panel numbers (from Waveshare) ---
@@ -77,35 +83,19 @@ body = body | cut(plan_at(win_w, win_l, 1.2, z_reb1 - 0.1, 10.5))      # front o
 body = body | cut(box(15.0, 4.0, 5.0, at = [0, -bl / 2, 4.9]))
 # FPC slot in the top wall
 body = body | cut(box(10.0, 4.0, 2.4, at = [0, bl / 2, 6.3]))
-# reset pinhole through the bottom end wall (bent paperclip -> RESET button)
-body = body | cut(cyl(0.8, 6.0, at = [7.5, -bl / 2 + 2.0, 4.9], rot = [90, 0, 0]))
-# 4 mounting bosses (M2), 3.0 mm tall from the back plate to the PCB underside
+# the board keeps its four brass standoffs (3.0 mm); no printed bosses needed in the frame
 hx = hole_dx / 2
 hy0 = -(pcb_l / 2) + hole_in
 hy1 = hy0 + hole_dy
-boss_z0 = z_body0
-boss_z1 = 4.4
-boss_zc = (boss_z0 + boss_z1) / 2.0
-boss_at = [[hx, hy0, boss_zc], [-hx, hy0, boss_zc], [hx, hy1, boss_zc], [-hx, hy1, boss_zc]]
-body = body | add(cyl(2.2, boss_z1 - boss_z0, at = boss_at))
-# ribs tie each boss to the side wall so the frame prints as one shell
-rib_x = (biw / 2 + hx) / 2.0
-rib_w = biw / 2 - hx + 1.0
-body = body | add(box(rib_w, 1.6, boss_z1 - boss_z0, at = [[rib_x, hy0, boss_zc], [-rib_x, hy0, boss_zc],
-                                                            [rib_x, hy1, boss_zc], [-rib_x, hy1, boss_zc]]))
-body = body | cut(cyl(0.85, boss_z1 - boss_z0 + 1.0, at = boss_at))
 # snap grooves on the outer wall (bezel and back snap beads seat here)
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 6.8, 7.35)
                   | cut(plan_at(bw - 0.5, bl - 0.5, rc - cover_w - gap - 0.25, 6.7, 7.45)))
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 2.55, 3.15)
                   | cut(plan_at(bw - 0.5, bl - 0.5, rc - cover_w - gap - 0.25, 2.45, 3.25)))
-# flexible button membrane: outside pocket leaves 0.4 mm of wall; inner nub presses the BOOT button
-btn_y = -11.5
-btn_z = 4.9
-body = body | cut(box(1.6, 9.0, 5.0, at = [bw / 2, btn_y, btn_z]))
-# LED side aperture through the right wall at the top-right corner (coaxial with the bezel hole)
-body = body | cut(cyl(1.6, 4.0, at = [bw / 2 + 0.6, 14.0, 5.7], rot = [0, 90, 0]))
-body = body | add(cyl(1.1, 1.0, at = [bw / 2 - body_w - 0.5, btn_y, btn_z], rot = [0, 90, 0]))
+# LED side aperture through the right wall near the USB end (coaxial with the bezel hole)
+led_y = -(pcb_l / 2) + 9.2
+led_z = 6.0
+body = body | cut(cyl(1.6, 4.0, at = [bw / 2 + 0.6, led_y, led_z], rot = [0, 90, 0]))
 
 # ============================ BEZEL (curved front) ============================
 # curved crown slab: xz profile with an arc top and flat underside, extruded along y
@@ -119,13 +109,9 @@ _skirt = plan_at(W, L, rc, 5.9, 8.1) | cut(plan_at(W - 2 * cover_w, L - 2 * cove
 bezel = _crown | add(_skirt)
 bezel = bezel | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 5.0, 7.65))  # hollow
 bezel = bezel | cut(plan_at(win_w, win_l, 1.2, 6.8, 10.5))                                 # LCD window
-# LED side aperture: through the right wall (body + bezel skirt), top-right corner
-led_y = 14.0
-led_z = 5.7
+# LED side aperture: through the right wall (body + bezel skirt), ~9 mm from the USB end
 bezel = bezel | cut(cyl(1.6, 4.0, at = [W / 2 - 1.0, led_y, led_z], rot = [0, 90, 0]))
 bezel = bezel | cut(cyl(2.2, 0.8, at = [W / 2 - 0.3, led_y, led_z], rot = [0, 90, 0]))
-# reset pinhole through the bezel bottom skirt (coaxial with the body hole)
-bezel = bezel | cut(cyl(0.8, 6.0, at = [7.5, -L / 2 + 2.0, 4.9], rot = [90, 0, 0]))
 # friction snap bead on the bezel inner wall
 bezel = bezel | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 6.9, 7.28)
                     | cut(plan_at(bw - 0.35, bl - 0.35, rc - cover_w - gap - 0.1, 6.8, 7.4)))
@@ -134,12 +120,23 @@ bezel = bezel | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - c
 back = plan_at(W, L, rc, 0, z_back)
 _back_skirt = plan_at(W, L, rc, z_back, 3.4) | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 1.2, 3.7))
 back = back | add(_back_skirt)
-# USB mouth + reset pinhole through the back skirt end wall
+# USB mouth through the back skirt end wall
 back = back | cut(box(15.0, 4.0, 5.0, at = [0, -L / 2 + 1.0, 4.9]))
-back = back | cut(cyl(0.8, 6.0, at = [7.5, -L / 2 + 2.0, 4.9], rot = [90, 0, 0]))
-# two shallow recessed pockets for 3M removable tape strips (0.5 mm deep, 0.9 mm web left)
-back = back | cut([extrude2d(rect2d(30.0, 9.0, r = 1.5, segs = 6), -0.1, 0.5, plane = "xy") | move(0, ty, 0)
-                   for ty in [-11.0, 11.0]])
+# BOOT button flexure in the back plate: outside pocket leaves a 0.4 mm flexible membrane with a
+# nub on the inside that presses the button (button on the PCB back, ~7.3 mm from the USB end)
+btn_x = 6.8
+btn_y = -(pcb_l / 2) + 7.3
+back = back | cut(extrude2d(rect2d(5.6, 5.6, r = 1.2, segs = 6), -0.1, 1.0, plane = "xy") | move(btn_x, btn_y, 0))
+back = back | add(cyl(1.1, 1.5, at = [btn_x, btn_y, z_back + 0.75]))
+# RESET pinhole through the back plate over the RST button (paper clip), other side of the USB-C
+rst_x = -6.8
+back = back | cut(cyl(0.9, 4.0, at = [rst_x, btn_y, z_back - 0.5]))
+# four counterbored M2 screw holes through the back plate into the board's brass standoffs
+back = back | cut(cyl(1.15, 4.0, at = [[hx, hy0, 1.0], [-hx, hy0, 1.0], [hx, hy1, 1.0], [-hx, hy1, 1.0]]))
+back = back | cut(cyl(1.9, 1.2, at = [[hx, hy0, 0.4], [-hx, hy0, 0.4], [hx, hy1, 0.4], [-hx, hy1, 0.4]]))
+# two shallow recessed pockets for 3M removable tape strips in the upper half of the back plate
+back = back | cut([extrude2d(rect2d(30.0, 8.5, r = 1.5, segs = 6), -0.1, 0.5, plane = "xy") | move(0, ty, 0)
+                   for ty in [4.5, 14.0]])
 # snap bead on the back inner wall
 back = back | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 2.65, 3.05)
                   | cut(plan_at(bw - 0.35, bl - 0.35, rc - cover_w - gap - 0.1, 2.55, 3.15)))
