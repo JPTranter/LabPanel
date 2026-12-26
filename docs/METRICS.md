@@ -47,7 +47,7 @@ with this priority: special-day choreography → critical alert → refresh/tap 
 page scene.
 
 Page scenes: clock = slow candle-white breath · sunrise = warm glow swelling · sunset = ember
-fading · weather page = drifting sky-blue wave · **art = glow in the average colour of the picture
+fading · sunrise page = 18 s cycle deep-blue pre-dawn → warming red → settles orange · sunset page = 18 s cycle ember orange → rose → settles dark purple · weather page = drifting sky-blue wave · **art = glow in the average colour of the picture
 on show** · AI (teal) = breathing, and on AI BUDGET USED the breath speeds up with budget use
 (6 s period at 0 % → 1.5 s at 100 %) · weather metrics = slow blue drift, phase per page ·
 HomeLab (amber) = "lub-dub" heartbeat, UPS page shows charge colour (green/amber/red) ·

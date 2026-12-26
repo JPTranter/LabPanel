@@ -367,6 +367,10 @@ light:
     # restarted a 1 s fade each tick, so the LED only ever chased a moving average and looked
     # static. 0 s makes every call an instant change.
     default_transition_length: 0s
+    # Camera-calibrated channel balance (LED bench sweep, 2026-12-26): white on the camera read
+    # R161/G196/B214, and orange/amber washed out. Reducing G and B drive fixes the balance:
+    # red now (116,9,12), orange (116,63,48), amber (116,91,66) on camera.
+    color_correct: [80%, 66%, 60%]
     chipset: ws2812
     name: RGB LED
     internal: true
