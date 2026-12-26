@@ -116,14 +116,14 @@ lost → page scene.
 - Weather metrics: slow blue drift · HomeLab (amber): "lub-dub" heartbeat; UPS page shows
   charge colour (green/amber/red) · Markets: violet base tinted by that page's daily trend
   (green shimmer up, red shimmer down, steady violet flat)
-- Any critical threshold: red pulse · Special-day events: one animation each, played on the **greeting page, clock page and all art pages** (non-metric pages) (fireworks, green & gold wave, amber breath, violet fade, candle
+- Any critical threshold: red pulse · Special-day events: one animation each, played on the **greeting page and the clock page** (fireworks, green & gold wave, amber breath, violet fade, candle
   flicker, pastel wave, bunny hop, poppy red breathe, purple & gold chase, gold shimmer with turf
   flash, red/green tinsel, red glow with gold sparkle, candle flicker, pink pulse); the other
   pages keep their normal scenes.
 
 ### The art page and the microSD card
 
-- The final page of the cycle shows a full-bleed picture of the day (320×172), and a random cached picture appears between each metric section (never two pictures in a row). The daily picture is downloaded to the card
+- Random cached pictures appear between each pair of metric sections (AI → weather → HomeLab → markets), and the final page of the cycle is always the full-bleed picture of the day (320×172); no two pictures are ever shown back to back. The daily picture is downloaded to the card
   and kept in raw RGB565 (`/sd/art/<name>.jpg` + `.rgb`) so the screen can show it instantly and
   without holding it in RAM.
 - The panel syncs its cache on boot, at 06:00, and when today's picture is missing: it reads

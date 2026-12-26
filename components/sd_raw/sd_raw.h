@@ -58,6 +58,7 @@ class SdRawComponent : public Component {
   // Pick one *.rgb name pseudo-randomly from the directory, avoiding `avoid` when there is more
   // than one file. Writes the chosen name to *out and returns 1 on success, 0 when none exists.
   int pick(int64_t seed, const std::string &avoid, std::string *out);
+  int pick(int64_t seed, const std::string &avoid, const std::string &avoid2, std::string *out);
 
  protected:
   std::string dir_() const { return this->mount_point_ + "/art"; }

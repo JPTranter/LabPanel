@@ -1,9 +1,10 @@
 # LabPanel — what every page shows
 
-Reviewed 2026-12-26 (3rd pass). 34 pages, 6 s each (35 on a special day). Layout in `layout.h`:
-0 clock · [1 greeting on special days] · sunrise · sunset · weather · **ART** · AI (7) · **ART** ·
-weather (7) · **ART** · HomeLab (6) · **ART** · markets (5) · **ART (today's picture)**.
-Divider art pages show a random cached picture (never the previous one); art pages are never adjacent.
+Reviewed 2026-12-26 (4th pass). 24 metrics, 32 pages, 6 s each (33 on a special day). Layout in `layout.h`:
+0 clock · [1 greeting on special days] · sunrise · sunset · weather · AI (6) · **ART** · weather (7)
+· **ART** · HomeLab (6) · **ART** · markets (5) · **ART (today's picture)**.
+Art dividers sit between sections; each shows a random cached picture that is not the previous one
+and not today's picture; art pages are never adjacent; the final page is always today's picture.
 Boot order: 0 clock (date + `HH:MM`:SS) · 1 greeting on a special day only (with occasion icon) ·
 sunrise · sunset (`HH:MM` + sun icon) · weather type (word + icon from
 `sensor.ha_weather_local_icon_descriptor_0`) · 25 metrics (0–24 below) · ART last.
@@ -17,7 +18,6 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 2 | AI | AI SPEND HOUR | `$0.09` | `sensor.openrouter_spend_hour` | OpenRouter spend this hour | — |
 | 3 | AI | AI SPEND WEEK | `$1.56` | `sensor.openrouter_spend_week` | OpenRouter spend this week | — |
 | 4 | AI | AI SPEND MONTH | `$47.90` | `sensor.openrouter_spend_month` | OpenRouter spend this month | — |
-| 5 | AI | AI TOTAL USED | `93%` | `usage_total / total_credits` | Lifetime share of prepaid balance used | amber ≥ 90 % |
 | 6 | AI | AI BUDGET USED | `1.2%` | feed `aibudget.pct` — OpenRouter `GET /api/v1/auth/key` → `budgets[]` (workspace scope, live limit + reset interval) | % of the current OpenRouter budget used (e.g. $10/day; a changed limit or duration is picked up on the next 15 min feed); one decimal, never a trailing `.0` (5.0 → `5%`) | amber ≥ 80 %, red ≥ 100 %; feed > 6 h stale |
 | 7 | WEATHER | OUTSIDE TEMP | `20°` | `sensor.local_temp` | Outside temperature | — |
 | 8 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
@@ -37,7 +37,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz; NB3 silver-bar sprite beside the label | trend arrow |
 | 23 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz; NB3 platinum-bar sprite beside the label; 24 px label face so it clears the trend text | trend arrow |
 | 24 | MARKETS | BITCOIN | `49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
-| pages 5/13/21/28 (as offsets) | ART dividers | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Random cached picture different from the previous one; one between each section | 6 s dwell, static |
+| between sections | ART dividers (3) | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Random cached picture different from the previous one; one between each section | 6 s dwell, static |
 | final page | ART | — | picture | today's cached picture (`YYYY-MM-DD.rgb`, downloaded via HA `/local/labpanel/art.jpg` if missing) | Always today's picture | 6 s dwell, static |
 
 ## RGB status LED behaviour
@@ -53,7 +53,7 @@ on show** · AI (teal) = breathing, and on AI BUDGET USED the breath speeds up w
 HomeLab (amber) = "lub-dub" heartbeat, UPS page shows charge colour (green/amber/red) ·
 markets = violet base tinted by the page's daily trend (green shimmer up, red down, violet flat).
 
-Special-day choreography (one animation per event, shown on the greeting page, clock page and all five art pages; metric pages keep their scenes): New Year = firework burst hopping colours ·
+Special-day choreography (one animation per event, shown on the greeting page and clock page; art pages glow in the picture average colour, metric pages keep their group scenes): New Year = firework burst hopping colours ·
 Australia Day = green/gold wave · Labour Day = amber calm breath · Good Friday = dim violet slow
 fade · Easter Saturday = candle flicker · Easter Sunday = pastel wave · Easter Monday = lilac
 hop-hop-pause · ANZAC = solemn deep poppy-red breathe · King's Birthday = purple/gold chase ·

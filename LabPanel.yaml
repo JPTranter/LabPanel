@@ -239,7 +239,7 @@ script:
           id(g_art_name) = "";
           if (!id(sd_card).ready()) return;
           id(g_art_visit)++;
-          if (ai == 4) {
+          if (ai == 3) {
             char day[16];
             if (t.is_valid()) t.strftime(day, sizeof(day), "%Y-%m-%d");
             else snprintf(day, sizeof(day), "0000-00-00");
@@ -258,10 +258,16 @@ script:
               }
             }
           } else {
+            // divider art: random cached picture, not the previous one and not today's picture
+            char day[16];
+            if (t.is_valid()) t.strftime(day, sizeof(day), "%Y-%m-%d");
+            else snprintf(day, sizeof(day), "0000-00-00");
+            std::string today_rgb = std::string(day) + ".rgb";
             std::string picked;
             int64_t seed = (t.is_valid() ? (int64_t) t.timestamp : (int64_t) (millis() / 1000)) +
                            (int64_t) id(g_art_visit) * 7919;
-            if (id(sd_card).pick(seed, id(g_art_prev), &picked)) id(g_art_name) = picked;
+            if (id(sd_card).pick(seed, id(g_art_prev), today_rgb, &picked)) id(g_art_name) = picked;
+            else if (id(sd_card).pick(seed, id(g_art_prev), &picked)) id(g_art_name) = picked;
           }
           ESP_LOGI("art", "planned art %d for page %d -> '%s' (heap %u)", ai, nextpg,
                    id(g_art_name).c_str(), (unsigned) esp_get_free_heap_size());
@@ -925,15 +931,6 @@ display:
             if (id(s_month).has_state()) { av = id(s_month).state; money(av); }
             else if (id(g_month_s) > 0.0f) { av = id(g_month_s); money(av); }
             break;
-          case 5: label = "AI TOTAL USED";
-            if (id(s_usage).has_state() && id(s_total).has_state() && id(s_total).state > 0) {
-              float v = id(s_usage).state / id(s_total).state * 100.0f; pct(v); av = v;
-              if (v >= 90.0f) warn_flag = true;
-            } else if (id(g_use_s) > 0.0f) {
-              float v = id(g_use_s); pct(v); av = v;
-              if (v >= 90.0f) warn_flag = true;
-            }
-            break;
           case 6: label = "AI BUDGET USED";
             // % of the OpenRouter budget (limit/interval read live from the OpenRouter API each
             // feed fetch: currently the workspace budget, e.g. $10/day). One decimal, but never
@@ -1443,7 +1440,7 @@ interval:
           int pg_top = (int) id(page_idx) % lp_total_pages(off_g);
           // the event choreography plays on the greeting page, the clock page and the art pages
           // (non-metric pages) so it is actually seen; metric pages keep their group scenes
-          bool occ_page = (off_g == 1 && (pg_top == 1 || pg_top == 0 || lp_art_index(pg_top, off_g) >= 0));
+          bool occ_page = (off_g == 1 && (pg_top == 1 || pg_top == 0));
 
           if ((hour >= 22 || hour < 7) && id(g_ui_mode) == 0) {
             id(rgb_led).turn_off().perform();

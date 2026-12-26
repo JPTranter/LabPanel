@@ -382,17 +382,32 @@ int SdRawComponent::ensure_free(float min_free_pct) {
 }
 
 int SdRawComponent::pick(int64_t seed, const std::string &avoid, std::string *out) {
+  return this->pick(seed, avoid, "", out);
+}
+
+int SdRawComponent::pick(int64_t seed, const std::string &avoid, const std::string &avoid2,
+                         std::string *out) {
   std::vector<std::string> files;
   int n = this->list_files(&files);
   if (n <= 0)
     return 0;
-  if (n > 1) {  // do not show the same picture twice in a row
+  // do not show the same picture twice in a row, or today's picture (it belongs to the final page)
+  for (int pass = 0; pass < 2; pass++) {
     std::vector<std::string> kept;
-    for (auto &f : files)
-      if (f != avoid)
-        kept.push_back(f);
-    if (!kept.empty())
+    for (auto &f : files) {
+      if (f == avoid || (pass == 1 && f == avoid2))
+        continue;
+      kept.push_back(f);
+    }
+    // first pass drops only avoid; if that leaves nothing, fall back to dropping nothing;
+    // second pass (if it leaves something) also drops today's picture
+    if (!kept.empty()) {
       files.swap(kept);
+      if (pass == 1 || avoid2.empty())
+        break;
+    }
+    if (pass == 1)
+      break;
   }
   uint64_t s = (uint64_t) seed;
   s ^= s >> 33;
