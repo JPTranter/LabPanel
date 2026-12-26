@@ -47,6 +47,9 @@ PAGES = [
     (19, "sd", "a blue SD memory card with gold contacts"),
     (20, "audusd", "two currency coins, one gold dollar and one blue, with exchange arrows"),
     (24, "bitcoin", "a golden coin with the letter B shaped like a bitcoin symbol"),
+    # special pages use ids 90/91 (sunrise / sunset) in lp_page_icon()
+    (90, "sunrise", "a bright golden sun rising above a horizon line with warm orange dawn rays"),
+    (91, "sunset", "a glowing red-orange sun sinking below the horizon with dusk twilight glow"),
 ]
 
 

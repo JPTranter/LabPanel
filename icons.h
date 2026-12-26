@@ -60,34 +60,40 @@ inline void cloud(Display &d, int cx, int cy, int w, Color c) {
 }
 
 enum WeatherKind {
-  W_SUNNY = 0, W_PARTLY, W_CLOUDY, W_SHOWER, W_RAIN, W_HEAVY_RAIN, W_STORM, W_WIND, W_FOG, W_SNOW, W_FROST, W_HAIL
+  W_SUNNY = 0, W_PARTLY, W_CLOUDY, W_SHOWER, W_RAIN, W_HEAVY_RAIN, W_STORM, W_WIND, W_FOG, W_SNOW, W_FROST, W_HAIL,
+  W_DUST
 };
 
 inline WeatherKind weather_kind(const std::string &w) {
-  if (w.find("STORM") != std::string::npos || w.find("THUNDER") != std::string::npos)
+  // Covers every BoM API icon_descriptor (clear, sunny, mostly_sunny, partly_cloudy, cloudy, rain,
+  // shower, light_rain, heavy_shower, storm, cyclone, windy, hazy, fog, dusty, frost, snow) plus
+  // common English variants; unknown text falls back to the sun.
+  auto H = [&](const char *s) { return w.find(s) != std::string::npos; };
+  if (H("STORM") || H("THUNDER"))
     return W_STORM;
-  if (w.find("HAIL") != std::string::npos)
+  if (H("HAIL"))
     return W_HAIL;
-  if (w.find("SNOW") != std::string::npos || w.find("BLIZZARD") != std::string::npos)
+  if (H("SNOW") || H("BLIZZARD") || H("SLEET"))
     return W_SNOW;
-  if (w.find("FROST") != std::string::npos || w.find("ICE") != std::string::npos)
+  if (H("FROST") || H("ICE"))
     return W_FROST;
-  if (w.find("FOG") != std::string::npos || w.find("MIST") != std::string::npos || w.find("HAZE") != std::string::npos)
+  if (H("FOG") || H("MIST") || H("HAZ"))        // haze / hazy (BoM "hazy")
     return W_FOG;
-  if (w.find("WIND") != std::string::npos || w.find("GUST") != std::string::npos || w.find("CYCLONE") != std::string::npos)
+  if (H("DUST") || H("SAND"))
+    return W_DUST;
+  if (H("CYCLONE") || H("WIND") || H("GUST") || H("GALE"))
     return W_WIND;
-  if (w.find("HEAVY") != std::string::npos && w.find("RAIN") != std::string::npos)
+  if (H("HEAVY") && (H("RAIN") || H("SHOWER")))
     return W_HEAVY_RAIN;
-  if (w.find("SHOWER") != std::string::npos)
+  if (H("SHOWER"))
     return W_SHOWER;
-  if (w.find("RAIN") != std::string::npos || w.find("DRIZZLE") != std::string::npos)
+  if (H("RAIN") || H("DRIZZLE"))
     return W_RAIN;
-  if (w.find("PARTLY") != std::string::npos || w.find("MOSTLY") != std::string::npos || w.find("CLOUD") != std::string::npos) {
-    if (w == "CLOUDY" || w == "OVERCAST")
-      return W_CLOUDY;
+  if (H("PARTLY"))
     return W_PARTLY;
-  }
-  return W_SUNNY;
+  if (H("CLOUD") || H("OVERCAST"))
+    return W_CLOUDY;                            // cloudy / mostly cloudy / overcast
+  return W_SUNNY;                               // clear / sunny / mostly sunny / mostly clear / unknown
 }
 
 // Weather icon centred at (cx, cy), roughly 76 px wide; colour scheme: sky/amber for sun, pale blue for rain.
@@ -168,6 +174,18 @@ inline void weather_icon(Display &d, WeatherKind k, int cx, int cy) {
       for (int i = -1; i <= 1; i++)
         d.filled_circle(cx + i * 14, cy + 18, 3, pale);
       break;
+    case W_DUST: {  // dusty air: drifting tan streaks with specks
+      Color dustc(214, 170, 110), speck(236, 200, 144);
+      d.line(cx - 28, cy - 10, cx + 20, cy - 10, dustc);
+      d.line(cx - 20, cy + 2, cx + 28, cy + 2, dustc);
+      d.line(cx - 28, cy + 14, cx + 14, cy + 14, dustc);
+      d.filled_circle(cx - 18, cy - 18, 2, speck);
+      d.filled_circle(cx + 10, cy - 16, 2, speck);
+      d.filled_circle(cx - 6, cy + 22, 2, speck);
+      d.filled_circle(cx + 22, cy + 8, 2, speck);
+      d.filled_circle(cx - 24, cy + 8, 2, speck);
+      break;
+    }
   }
 }
 

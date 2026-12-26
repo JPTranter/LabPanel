@@ -28,7 +28,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 16 | HOMELAB | HOMELAB MEM | `78%` | `sensor.homelab_memory_used` | Home-lab host (Proxmox) memory used | amber ≥ 85 %, red ≥ 92 % |
 | 17 | HOMELAB | HOMELAB CPU | `37°` | `sensor.homelab_cpu_temp` | Home-lab host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
 | 18 | HOMELAB | UPS BATT | `99%` | any HA battery-charge sensor of a UPS / battery backup (reference build: `sensor.ecoflow_river_3_plus_…_charge_level`) | Battery charge of the UPS / backup supply | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
-| 19 | HOMELAB | SD CARD USED | `0%` | `sd_raw` component (FAT volume used/total) | Share of the SD card used by the art cache | amber ≥ 90 %; never stale |
+| 19 | HOMELAB | SD CARD USED | `780 KB` / `0.5%` | `sd_raw` component (esp_vfs_fat_info used/total) | Share of the SD card used by the art cache. Below 0.1 % the raw used size is shown in KB/MB (a few pictures are ~0.005 % of a 16 GB card); otherwise percent with one decimal, no trailing `.0` | amber ≥ 90 %; never stale |
 | 20 | MARKETS | AUD TO USD | `0.6517` | feed `fx` (frankfurter.app `from=AUD&to=USD`, ECB) | 1 AUD in USD, 4 decimals; other pages stay USD | trend arrow vs previous day (feed `fx.d`), same as BTC; first day d = 0 |
 | 21 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz; NB3 gold-bar sprite beside the label | trend arrow |
 | 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz; NB3 silver-bar sprite beside the label | trend arrow |

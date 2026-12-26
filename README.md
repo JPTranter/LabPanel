@@ -30,8 +30,8 @@ Pages advance automatically every 6 s, in this order:
 |---|---|---|
 | 0 | Clock (date + time) | `FRI 26 DEC` / `11:58:31` |
 | 1 | Greeting — **special days only** (icon + message, details below) | `HAPPY` / `BOXING DAY` + gift-box icon |
-| 2 | Sunrise (warm colours, sun-half icon) | `5:57` |
-| 3 | Sunset (ember colours, sun-half icon) | `8:42` |
+| 2 | Sunrise (warm colours, NB3 sunrise icon before the label) | `5:57` |
+| 3 | Sunset (ember colours, NB3 sunset icon before the label) | `8:42` |
 | 4 | Weather type today (word + vector icon) | `SHOWER` |
 | 5–29 | 25 metric pages, 4 colour groups | see below |
 | 30 | Art — full-bleed picture of the day, static | (daily sci-fi landscape) |
@@ -129,8 +129,8 @@ lost → page scene.
 - You can add your own pictures: `python tools/img2raw.py encode PIC.jpg -o D:/art/my_pic.rgb`
   then drop the `.rgb` into `art/` on the card. `python tools/img2raw.py decode FILE.rgb` turns
   one back into a PNG, `info` prints its format.
-- The card has a 16 GB size in the reference build, so `SD CARD USED` will read 0–1 % for a long
-  time — that is normal.
+- The card has a 16 GB size in the reference build, so `SD CARD USED` shows the raw size (e.g. `780 KB`) while use is below 0.1 % of the card,
+  then percent with one decimal — that is normal.
 
 ---
 
@@ -185,7 +185,7 @@ lost → page scene.
 - Chakra Petch Bold (SIL OFL 1.1) — sizes 92/76/60 px value, 52 px unit, 44/38 px greeting,
   32/24 px label. The font has no `µ` glyph: the air-quality unit is drawn as a stacked
   `mcg` / `m³` fraction instead.
-- Weather type, sunrise and sunset use vector primitives drawn in `icons.h`.
+- Weather type uses vector primitives drawn in `icons.h` (all BoM icon descriptors mapped); sunrise and sunset use NB3 sprites.
 - Greeting icons and metric corner icons are **Nano Banana 3 pixel-art sprites** stored as
   RGB565 arrays: `icons_pixel.h` (14 occasions, 44×44), `icons_metal.h` (gold/silver/platinum,
   36×36), `icons_page.h` (metric page labels, 36×36). Regenerate with

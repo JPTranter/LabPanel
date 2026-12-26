@@ -297,6 +297,15 @@ float SdRawComponent::used_pct() {
   return 100.0f * (float) (total - freeb) / (float) total;
 }
 
+uint64_t SdRawComponent::used_bytes() {
+  if (!this->mounted_)
+    return 0;
+  uint64_t total = 0, freeb = 0;
+  if (esp_vfs_fat_info(this->mount_point_.c_str(), &total, &freeb) != ESP_OK || total < freeb)
+    return 0;
+  return total - freeb;
+}
+
 size_t SdRawComponent::file_size(const std::string &name) {
   if (!this->mounted_)
     return 0;

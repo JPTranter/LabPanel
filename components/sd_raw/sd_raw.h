@@ -42,6 +42,8 @@ class SdRawComponent : public Component {
 
   // Card usage in percent (0..100), -1 when not mounted.
   float used_pct();
+  // Bytes used on the mounted card (0 when not mounted / unavailable).
+  uint64_t used_bytes();
   // Size in bytes of <name> in art/, 0 when missing.
   size_t file_size(const std::string &name);
   // Delete the oldest dated files (.rgb + .jpg pairs, lexicographic = chronological) until the
