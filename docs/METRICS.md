@@ -20,7 +20,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 8 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
 | 9 | WEATHER | HUMIDITY | `66%` | `sensor.local_humidity` | Relative humidity | — |
 | 10 | WEATHER | DEW POINT | `12.5°` | `sensor.local_dew_point` | Dew point (°C) | — |
-| 11 | WEATHER | UV INDEX | `12` | `sensor.ha_weather_local_uv_max_index_0` | Today's forecast maximum UV index | amber ≥ 8, red ≥ 11 |
+| 11 | WEATHER | UV MAX TODAY | `13` | `sensor.ha_weather_local_uv_max_index_0` | Today's forecast PEAK UV index from BoM (issue time updates hourly, e.g. 11:46; category & protection window in `uv_category_0`/`uv_forecast_0`). Not the current UV now | amber ≥ 8, red ≥ 11 |
 | 12 | WEATHER | RAIN CHANCE | `69%` | `sensor.ha_weather_local_rain_chance_0` | Forecast chance of rain today | — |
 | 13 | WEATHER | AIR PM2.5 | `10` + stacked fraction `mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, local) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Unit drawn as a two-line fraction (mcg over a bar over m³) beside the value; the font has no µ glyph so mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
 | 14 | HOMELAB | NAS DISK USED | `62%` | `sensor.nas_volume_1_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |

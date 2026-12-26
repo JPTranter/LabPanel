@@ -902,7 +902,7 @@ display:
             if (id(s_humidity).has_state()) { av = id(s_humidity).state; pct(av); } break;
           case 10: label = "DEW POINT";
             if (id(s_dew).has_state()) deg1(id(s_dew).state); break;
-          case 11: label = "UV INDEX";
+          case 11: label = "UV MAX TODAY";
             if (id(s_uv).has_state()) {
               float v = id(s_uv).state; plain(v);
               if (v >= 8.0f) warn_flag = true;
