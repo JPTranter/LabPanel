@@ -1066,21 +1066,29 @@ display:
         bool metal_pg = (jp >= 4 && (p == 21 || p == 22 || p == 23));
         bool page_ic = (jp >= 4 && lp_page_icon(p) != nullptr);
         bool has_icon = metal_pg || page_ic;
-        int lbx, lby, lbw, lbh;
-        it.get_text_bounds(0, 0, label, id(f_label), TextAlign::TOP_LEFT, &lbx, &lby, &lbw, &lbh);
+        int lbx, lby, lbw, lbh, sbx, sby, sbw, sbh;
+        // measure the VISIBLE ink box of the label in both label faces (baseline anchored), so the
+        // icon can be centred on the letters themselves rather than on the font box
+        it.get_text_bounds(0, 0, label, id(f_label), TextAlign::BASELINE_LEFT, &lbx, &lby, &lbw, &lbh);
+        it.get_text_bounds(0, 0, label, id(f_lbl2), TextAlign::BASELINE_LEFT, &sbx, &sby, &sbw, &sbh);
         int lx = has_icon ? 52 : 16;
         // keep clear of the trend text (markets) and of the stale tag (STALE / !) top-right
         int max_right = (jp >= 4 && p >= 20) ? 194 : (stale ? 236 : 294);
         bool small_l = (lx + lbw > max_right);
+        int ink_top = small_l ? 12 : 8;               // same label ink top as before
+        int lab_by = small_l ? sby : lby;
+        int lab_bh = small_l ? sbh : lbh;
+        int baseline = ink_top - lab_by;              // baseline that puts the ink top at ink_top
+        int icon_cy = baseline + lab_by + lab_bh / 2; // centre of the visible letters
         if (has_icon) {
-          int iy = small_l ? 3 : 2;    // 36 px icon centre on the label ink centre (~20 px)
+          int iy = icon_cy - 18;                      // 36 px icon centred on the label ink centre
           if (metal_pg)
             labpanel_icons::metal_icon(it, p - 21, 10, iy);
           else
             labpanel_icons::page_icon(it, p, 10, iy);
         }
         const auto &label_font = small_l ? id(f_lbl2) : id(f_label);
-        it.printf(lx, small_l ? 12 : 8, label_font, label_col, TextAlign::TOP_LEFT, "%s", label);
+        it.printf(lx, baseline, label_font, label_col, TextAlign::BASELINE_LEFT, "%s", label);
         if (stale) {
           // stale = this sensor has not reported within its cadence; the value stays readable,
           // the amber STALE tag explains why it should not be trusted (markets show "!" because
