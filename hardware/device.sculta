@@ -22,9 +22,11 @@ z_pcb1 = 5.6
 z_lcd0 = 5.9
 z_lcd1 = 7.36
 
-hx  = pcb_w / 2 - 2.4
+hx  = 6.64          # USB-end pair 13.28 mm apart
+hx2 = 5.70          # far-end pair 11.40 mm apart (closer together, per the photos)
 hy0 = -(pcb_l / 2) + 2.4
 hy1 = (pcb_l / 2) - 2.4
+hole_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
 
 # --- PCB (rounded corners, r ~2.2 mm as in the photos) ---
 dev_pcb = extrude2d(rect2d(pcb_w, pcb_l, r = 2.2, segs = 8), z_pcb0, z_pcb1)
@@ -38,13 +40,11 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.85, z_pcb0 - 1.4, at = [[hx, hy0, (1.4 + z_pcb0) / 2], [-hx, hy0, (1.4 + z_pcb0) / 2],
-                                              [hx, hy1, (1.4 + z_pcb0) / 2], [-hx, hy1, (1.4 + z_pcb0) / 2]])
+dev_standoffs = cyl(1.85, z_pcb0 - 1.4, at = [[p[0], p[1], (1.4 + z_pcb0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
-dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in
-                  [[hx, hy0], [-hx, hy0], [hx, hy1], [-hx, hy1]]])
-  | add([cyl(1.65, 0.7, at = [sx, sy, 0.45]) for (sx, sy) in [[hx, hy0], [-hx, hy0], [hx, hy1], [-hx, hy1]]])
+dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in hole_xy])
+  | add([cyl(1.65, 0.7, at = [sx, sy, 0.45]) for (sx, sy) in hole_xy])
   | mat("steel", color = (0.62, 0.64, 0.68), metallic = 0.9, roughness = 0.3)
 
 # --- USB-C receptacle, centred on the USB short edge (y = -16) ---

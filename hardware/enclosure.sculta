@@ -98,11 +98,14 @@ body = body | cut(box(0.7, 0.6, 1.5, at = [-12.25, btn_y + 2.2, btn_z + 0.15]))
 # RST (right side): solid tab with a 1.8 mm pinhole on the nub axis
 body = body | add(box(0.9, 3.4, 2.6, at = [bw / 2 + 0.45, btn_y, btn_z]))
 body = body | cut(cyl(0.9, 3.0, at = [bw / 2 + 0.3, btn_y, btn_z], rot = [0, 90, 0]))
-# the board keeps its four brass standoffs (3.0 mm); per the back photos they sit at the four
-# rounded corners, inset 2.4 mm from BOTH adjacent edges (not the 13.28 x 20.32 LCD-hole pattern)
-hx = pcb_w / 2 - 2.4
+# the board keeps its four brass standoffs (3.0 mm); measured from the back photos: 2.4 mm in
+# from both short edges, the pair at the USB end 13.28 mm apart and the pair opposite the USB
+# closer together, 11.4 mm apart
+hx  = 6.64          # across half-spacing at the USB end  (13.28 apart)
+hx2 = 5.70          # across half-spacing at the far end  (11.40 apart)
 hy0 = -(pcb_l / 2) + 2.4
 hy1 = (pcb_l / 2) - 2.4
+screw_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
 # snap grooves on the outer wall (bezel and back snap beads seat here)
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 6.8, 7.35)
                   | cut(plan_at(bw - 0.5, bl - 0.5, rc - cover_w - gap - 0.25, 6.7, 7.45)))
@@ -141,8 +144,8 @@ back = back | add(_back_skirt)
 # (no USB mouth, no button or reset holes here: buttons are on the side/end wall of the body)
 # four counterbored M2 screw holes through the back plate into the board's brass standoffs
 back = back | cut(box(15.0, 4.0, 5.0, at = [0, -L / 2 + 1.0, 4.2]))                        # USB mouth
-back = back | cut(cyl(1.15, 4.0, at = [[hx, hy0, 1.0], [-hx, hy0, 1.0], [hx, hy1, 1.0], [-hx, hy1, 1.0]]))
-back = back | cut(cyl(1.9, 1.2, at = [[hx, hy0, 0.4], [-hx, hy0, 0.4], [hx, hy1, 0.4], [-hx, hy1, 0.4]]))
+back = back | cut(cyl(1.15, 4.0, at = [[p[0], p[1], 1.0] for p in screw_xy]))
+back = back | cut(cyl(1.9, 1.2, at = [[p[0], p[1], 0.4] for p in screw_xy]))
 # two shallow recessed pockets for 3M removable tape strips, clear of the screw counterbores
 back = back | cut([extrude2d(rect2d(30.0, 8.5, r = 1.5, segs = 6), -0.1, 0.5, plane = "xy") | move(0, ty, 0)
                    for ty in [-4.8, 4.8]])
