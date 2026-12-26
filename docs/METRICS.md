@@ -22,7 +22,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 10 | WEATHER | DEW POINT | `12.5°` | `sensor.local_dew_point` | Dew point (°C) | — |
 | 11 | WEATHER | UV INDEX | `12` | `sensor.ha_weather_local_uv_max_index_0` | Today's forecast maximum UV index | amber ≥ 8, red ≥ 11 |
 | 12 | WEATHER | RAIN CHANCE | `69%` | `sensor.ha_weather_local_rain_chance_0` | Forecast chance of rain today | — |
-| 13 | WEATHER | AIR PM2.5 | `10 mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, local) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Value is drawn with the `mcg/m³` suffix because the font has no µ glyph — mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
+| 13 | WEATHER | AIR PM2.5 | `10` + stacked fraction `mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, local) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Unit drawn as a two-line fraction (mcg over a bar over m³) beside the value; the font has no µ glyph so mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
 | 14 | HOMELAB | NAS DISK USED | `62%` | `sensor.nas_volume_1_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |
 | 15 | HOMELAB | NAS TEMP | `52°` | `sensor.nas_temperature` | nas chassis/drive temperature | amber ≥ 55 °C |
 | 16 | HOMELAB | HOMELAB MEM | `78%` | `sensor.homelab_memory_used` | Home-lab host (Proxmox) memory used | amber ≥ 85 %, red ≥ 92 % |
@@ -30,9 +30,9 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 18 | HOMELAB | ECOFLOW BATT | `99%` | `sensor.ecoflow_river_3_plus_…_charge_level` | EcoFlow River 3 Plus battery charge | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
 | 19 | HOMELAB | SD CARD USED | `0%` | `sd_raw` component (FAT volume used/total) | Share of the SD card used by the art cache | amber ≥ 90 %; never stale |
 | 20 | MARKETS | AUD TO USD | `0.6517` | feed `fx` (frankfurter.app `from=AUD&to=USD`, ECB) | 1 AUD in USD, 4 decimals; other pages stay USD | trend arrow vs previous day (feed `fx.d`), same as BTC; first day d = 0 |
-| 21 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz | trend arrow |
-| 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz | trend arrow |
-| 23 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz | trend arrow |
+| 21 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz; NB3 gold-bar sprite beside the label | trend arrow |
+| 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz; NB3 silver-bar sprite beside the label | trend arrow |
+| 23 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz; NB3 platinum-bar sprite beside the label; 24 px label face so it clears the trend text | trend arrow |
 | 24 | MARKETS | BITCOIN | `49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
 | page 25 | ART | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Daily sci-fi landscape + older art synced from the NAS | 6 s dwell, static |
 

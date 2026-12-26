@@ -23,6 +23,7 @@ esphome:
     - personal_dates.h
     - art_blit.h
     - icons_pixel.h
+    - icons_metal.h
     - icons.h
   on_boot:
     priority: 600
@@ -351,6 +352,11 @@ font:
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_label
     size: 32
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+!cgm³"
+  # smaller label face for long labels that share the top band with the trend text (PLATINUM)
+  - file: fonts/ChakraPetch-Bold.ttf
+    id: f_lbl2
+    size: 24
     glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+!"
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_value
@@ -907,8 +913,9 @@ display:
             if (id(s_rain).has_state()) { av = id(s_rain).state; pct(av); } break;
           case 13: label = "AIR PM2.5";
             if (id(g_air_pm) > 0) {
-              float v = id(g_air_pm); plain(v);   // PM2.5 in ug/m3 with the unit as the suffix
-              snprintf(suf_s, sizeof(suf_s), "mcg/m³");   // ChakraPetch has no micro sign; mcg = µg
+              // PM2.5 in ug/m3: the unit is drawn as a stacked fraction beside the value
+              // (see the air_frac block below), not as an inline suffix
+              float v = id(g_air_pm); plain(v);
               if (v >= 25.0f) warn_flag = true;
               if (v >= 55.0f) crit_flag = true;
             }
@@ -1036,7 +1043,14 @@ display:
         } else {
 
         it.filled_rectangle(0, 0, 6, 172, accent);
-        it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "%s", label);
+        // Gold / silver / platinum pages carry their NB3 metal sprite beside the label
+        bool metal_pg = (jp >= 4 && (p == 21 || p == 22 || p == 23));
+        if (metal_pg)
+          labpanel_icons::metal_icon(it, p - 21, 12, 4);
+        // PLATINUM is long: use the 24 px label face so it clears the trend text on the right
+        const auto &label_font = (metal_pg && p == 23) ? id(f_lbl2) : id(f_label);
+        it.printf(metal_pg ? 56 : 16, (metal_pg && p == 23) ? 12 : 8, label_font, label_col,
+                  TextAlign::TOP_LEFT, "%s", label);
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
@@ -1045,25 +1059,46 @@ display:
         int vgap = 4;
         BaseFont *vf = id(f_value);
         int safe_w = (jp == 1 || jp == 2) ? 206 : 292;   // leave room for the sun icon on the right
+        // AIR PM2.5: the unit "mcg/m³" is drawn as a stacked fraction two lines high (numerator
+        // "mcg" over a bar over "m³") beside the value instead of a cramped inline suffix.
+        bool air_frac = (jp >= 4 && p == 13);
+        int air_fw = 0, air_ngap = 10;
+        if (air_frac) {
+          int ax, ay, anw, anh, adx, ady2, adw, adh;
+          it.get_text_bounds(0, 0, "mcg", id(f_label), TextAlign::BASELINE_LEFT, &ax, &ay, &anw, &anh);
+          it.get_text_bounds(0, 0, "m³", id(f_label), TextAlign::BASELINE_LEFT, &adx, &ady2, &adw, &adh);
+          air_fw = anw > adw ? anw : adw;
+        }
         it.get_text_bounds(0, 0, suf_s, id(f_unit), TextAlign::BASELINE_LEFT, &bx2, &by2, &bw2, &bh2);
         it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
         int base_y = 50 - by1;             // value sits 8 px higher than before: less cramped at the bottom
-        int total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+        int total = bw1 + (air_frac ? air_ngap + air_fw : (bw2 > 0 ? vgap + bw2 : 0));
         if (total > safe_w) {
           vf = id(f_value2);
           it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
-          total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+          total = bw1 + (air_frac ? air_ngap + air_fw : (bw2 > 0 ? vgap + bw2 : 0));
         }
         if (total > safe_w) {
           vf = id(f_value3);
           it.get_text_bounds(0, 0, main_s, vf, TextAlign::BASELINE_LEFT, &bx1, &by1, &bw1, &bh1);
-          total = bw1 + (bw2 > 0 ? vgap + bw2 : 0);
+          total = bw1 + (air_frac ? air_ngap + air_fw : (bw2 > 0 ? vgap + bw2 : 0));
         }
         int vx = 6 + (314 - 6 - total) / 2;
         int yb = base_y + ady;
         it.printf(vx, yb, vf, vcol, TextAlign::BASELINE_LEFT, "%s", main_s);
         if (bw2 > 0)
           it.printf(vx + bw1 + vgap, yb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", suf_s);
+        if (air_frac) {
+          int fx = vx + bw1 + air_ngap;
+          int nbx, nby, nbw, nbh, dbx, dby2, dbw, dbh;
+          it.get_text_bounds(0, 0, "mcg", id(f_label), TextAlign::BASELINE_LEFT, &nbx, &nby, &nbw, &nbh);
+          it.get_text_bounds(0, 0, "m³", id(f_label), TextAlign::BASELINE_LEFT, &dbx, &dby2, &dbw, &dbh);
+          // stacked with room for the g descender: numerator top aligns with the big value,
+          // bar under the descender, denominator bottom aligns with the value baseline
+          it.printf(fx + (air_fw - nbw) / 2, yb - 44, id(f_label), unit_col, TextAlign::BASELINE_LEFT, "mcg");
+          it.filled_rectangle(fx, yb - 34, air_fw, 2, unit_col);
+          it.printf(fx + (air_fw - dbw) / 2, yb - 3, id(f_label), unit_col, TextAlign::BASELINE_LEFT, "m³");
+        }
 
         // Sunrise / sunset icon on the right (sun half above the horizon at dawn, below at dusk).
         if (jp == 1)
