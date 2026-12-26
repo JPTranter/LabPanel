@@ -21,3 +21,11 @@ async def to_code(config):
     cg.add(var.set_mount_point(config[CONF_MOUNT_POINT]))
     # JPEG decoder for import_jpeg() (same library ESPHome's runtime_image uses)
     cg.add_library("JPEGDEC", "1.8.4", "https://github.com/bitbank2/JPEGDEC#1.8.4")
+    # ESPHome disables FATFS by default (CONFIG_FATFS_LFN_NONE=y -> 8.3 names only); declare the
+    # dependency so the card gets ISO-9660-level long file names (2026-12-25_flying_cars.rgb etc.)
+    try:
+        from esphome.components.esp32 import require_fatfs
+        require_fatfs()
+    except ImportError:
+        pass
+    cg.add_define("USE_SD_RAW")

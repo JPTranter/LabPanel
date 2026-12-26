@@ -1,0 +1,7 @@
+[Unit]
+Description=LabPanel art sync: NAS LabPanel folder -> HA /local/labpanel/cache (panel SD cache source)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/labpanel/tools/art_sync.py

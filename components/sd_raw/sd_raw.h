@@ -1,5 +1,6 @@
 #pragma once
 
+
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -22,6 +23,8 @@ class SdRawComponent : public Component {
 
   void setup() override;
   void dump_config() override;
+  // Log a quick filesystem self-test (stat/mkdir/fopen of /sd and /sd/art); call from on_boot.
+  void self_test();
 
   bool ready() const { return this->mounted_; }
   bool exists(const std::string &name);
@@ -36,6 +39,14 @@ class SdRawComponent : public Component {
   bool begin_read(const std::string &name);
   size_t read_bytes(uint8_t *dst, size_t len);
   void end_read();
+
+  // Card usage in percent (0..100), -1 when not mounted.
+  float used_pct();
+  // Size in bytes of <name> in art/, 0 when missing.
+  size_t file_size(const std::string &name);
+  // Delete the oldest dated files (.rgb + .jpg pairs, lexicographic = chronological) until the
+  // card has at least min_free_pct percent free. Returns the number of files removed.
+  int ensure_free(float min_free_pct);
 
   // List the *.rgb files in art/ (names only). Returns the count.
   int list_files(std::vector<std::string> *out);

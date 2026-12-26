@@ -1,6 +1,8 @@
 #include "sd_raw.h"
 
 #include <cstring>
+#include <algorithm>
+#include <cerrno>
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -76,6 +78,55 @@ void SdRawComponent::setup() {
              (unsigned long long) card->csd.capacity / 2 / 1024, card->host.max_freq_khz);
   }
   this->ensure_dir_();
+  if (this->mounted_) {
+    // self-test: directory + a short test file, logged so a read-only / LFN problem is obvious
+    ESP_LOGI(TAG, "art dir present: %d, used %.1f%%", (int) this->ensure_dir_(), this->used_pct());
+    FILE *tf = fopen("/sd/LPTEST.TXT", "wb");
+    if (tf != nullptr) {
+      fwrite("ok", 1, 2, tf);
+      fclose(tf);
+      ESP_LOGI(TAG, "root write test: ok");
+      ::remove("/sd/LPTEST.TXT");
+    } else {
+      ESP_LOGW(TAG, "root write test: FAILED errno %d", errno);
+    }
+  }
+}
+
+void SdRawComponent::self_test() {
+  ESP_LOGI(TAG, "self_test: mounted=%d used=%.1f%%", (int) this->mounted_, this->used_pct());
+  struct stat st;
+  int rs = stat("/sd", &st);
+  int es = errno;
+  ESP_LOGI(TAG, "self_test: stat /sd -> %d (errno %d)", rs, es);
+  rs = stat("/sd/art", &st);
+  es = errno;
+  ESP_LOGI(TAG, "self_test: stat /sd/art -> %d (errno %d, isdir=%d)", rs, es, rs == 0 ? (int) S_ISDIR(st.st_mode) : -1);
+  errno = 0;
+  int rm = mkdir("/sd/art", 0775);
+  es = errno;
+  ESP_LOGI(TAG, "self_test: mkdir /sd/art -> %d (errno %d)", rm, es);
+  FILE *f = fopen("/sd/T.TXT", "wb");
+  es = errno;
+  ESP_LOGI(TAG, "self_test: fopen /sd/T.TXT -> %s (errno %d)", f ? "ok" : "FAIL", es);
+  if (f) {
+    fwrite("x", 1, 1, f);
+    fclose(f);
+    ::remove("/sd/T.TXT");
+  }
+  DIR *d = opendir("/sd");
+  es = errno;
+  int n = 0;
+  if (d) {
+    struct dirent *e;
+    while ((e = readdir(d)) != nullptr) {
+      n++;
+      if (n < 8)
+        ESP_LOGI(TAG, "self_test: /sd entry '%s'", e->d_name);
+    }
+    closedir(d);
+  }
+  ESP_LOGI(TAG, "self_test: opendir /sd -> %s, %d entries, errno %d", d ? "ok" : "FAIL", n, es);
 }
 
 bool SdRawComponent::ensure_dir_() {
@@ -84,8 +135,12 @@ bool SdRawComponent::ensure_dir_() {
   const std::string d = this->dir_();
   if (mkdir(d.c_str(), 0775) == 0)
     return true;
+  int e = errno;
   struct stat st;
-  return stat(d.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+  bool isdir = stat(d.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+  if (!isdir)
+    ESP_LOGW(TAG, "ensure_dir_: mkdir %s failed errno %d, stat isdir=%d", d.c_str(), e, (int) isdir);
+  return isdir;
 }
 
 void SdRawComponent::dump_config() {
@@ -230,6 +285,63 @@ int SdRawComponent::list_files(std::vector<std::string> *out) {
   }
   closedir(d);
   return (int) out->size();
+}
+
+float SdRawComponent::used_pct() {
+  if (!this->mounted_)
+    return -1.0f;
+  uint64_t total = 0, freeb = 0;
+  esp_err_t e = esp_vfs_fat_info(this->mount_point_.c_str(), &total, &freeb);
+  if (e != ESP_OK || total == 0)
+    return -1.0f;
+  return 100.0f * (float) (total - freeb) / (float) total;
+}
+
+size_t SdRawComponent::file_size(const std::string &name) {
+  if (!this->mounted_)
+    return 0;
+  struct stat st;
+  if (stat(this->path_(name).c_str(), &st) != 0)
+    return 0;
+  return (size_t) st.st_size;
+}
+
+int SdRawComponent::ensure_free(float min_free_pct) {
+  if (!this->mounted_)
+    return 0;
+  int removed = 0;
+  while (this->used_pct() > (100.0f - min_free_pct)) {
+    // oldest first: list every .rgb/.jpg in art/ (dated names sort chronologically)
+    std::vector<std::string> names;
+    DIR *d = opendir(this->dir_().c_str());
+    if (d == nullptr)
+      break;
+    struct dirent *e;
+    while ((e = readdir(d)) != nullptr) {
+      const char *n = e->d_name;
+      size_t l = strlen(n);
+      if ((l > 4 && strcmp(n + l - 4, ".rgb") == 0) || (l > 4 && strcmp(n + l - 4, ".jpg") == 0))
+        names.emplace_back(n);
+    }
+    closedir(d);
+    if (names.empty())
+      break;
+    std::sort(names.begin(), names.end());
+    // remove the oldest picture as a pair (base name = name without extension)
+    std::string base = names.front().substr(0, names.front().size() - 4);
+    bool any = false;
+    for (const char *ext : {".rgb", ".jpg"}) {
+      std::string p = this->path_(base + ext);
+      if (::remove(p.c_str()) == 0) {
+        any = true;
+        removed++;
+      }
+    }
+    if (!any)
+      break;
+    ESP_LOGI(TAG, "pruned %s (used now %.1f%%)", base.c_str(), this->used_pct());
+  }
+  return removed;
 }
 
 int SdRawComponent::pick(int64_t seed, const std::string &avoid, std::string *out) {

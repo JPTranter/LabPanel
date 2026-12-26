@@ -8,6 +8,12 @@
 #include "esphome/core/color.h"
 #include "esphome/components/display/display.h"
 #include "esphome/components/sd_raw/sd_raw.h"
+#include "icons.h"
+
+// Backwards-compatible wrappers used from the YAML lambdas.
+inline void labpanel_sun_icon(esphome::display::Display &d, int cx, int cy, esphome::Color c, bool dawn) {
+  labpanel_icons::sun_icon(d, cx, cy, c, dawn);
+}
 
 inline bool labpanel_blit_raw(esphome::display::Display &d, esphome::sd_raw::SdRawComponent *sd,
                               const std::string &name) {

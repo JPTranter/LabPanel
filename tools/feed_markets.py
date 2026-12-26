@@ -32,6 +32,21 @@ def btc():
     return float(d["bitcoin"]["usd"]), float(d["bitcoin"].get("usd_24h_change") or 0.0)
 
 
+def fx():
+    """USD -> AUD rate (ECB reference rates via frankfurter.app, free, no key)."""
+    d = get_json("https://api.frankfurter.app/latest?from=USD&to=AUD")
+    return float(d["rates"]["AUD"])
+
+
+def air():
+    """Air pollution near local from Open-Meteo (free): PM2.5, PM10, European AQI.
+    Grass/tree pollen are NOT available for Australia (CAMS pollen is Europe only - returns null)."""
+    d = get_json("https://air-quality-api.open-meteo.com/v1/air-quality"
+                 "?latitude=-37.93&longitude=145.23&current=pm2_5,pm10,european_aqi")
+    c = d.get("current") or {}
+    return {"pm25": c.get("pm2_5"), "pm10": c.get("pm10"), "eaqi": c.get("european_aqi")}
+
+
 def main():
     os.makedirs(FEED_DIR, exist_ok=True)
     state = {"closes": {}}         # asset -> {"YYYY-MM-DD": price}
@@ -65,6 +80,15 @@ def main():
     for k, v in prices.items():
         feed[k] = {"p": round(v, 2), "d": trend(k, v)}
     feed["btc"] = {"p": round(btc_p, 0), "d": round(btc_chg, 2)}
+    try:
+        rate = fx()
+        feed["fx"] = {"p": round(rate, 4), "d": trend("fx", rate)}
+    except Exception as e:
+        print("fx fetch failed:", e)
+    try:
+        feed["air"] = air()
+    except Exception as e:
+        print("air fetch failed:", e)
 
     json.dump(state, open(STATE, "w"), indent=1)
     json.dump(feed, open(OUT, "w"), indent=1)
