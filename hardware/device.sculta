@@ -5,32 +5,42 @@
 units("mm")
 
 pcb_w  = 20.32
-pcb_l  = 32.00
+pcb_l  = 36.37
 pcb_t  = 1.2
 lcd_w  = 19.39
 lcd_l  = 36.28
-lcd_t  = 1.46
+lcd_t  = 1.45
 aa_w   = 17.39
 aa_l   = 32.35
 hole_dx = 13.28
 hole_dy = 20.32
 hole_in = 2.40
 
-# stack (matches enclosure.sculta): back plate outer z=0, inner z=1.4; standoffs 1.4..4.4
-z_pcb0 = 4.4
-z_pcb1 = 5.6
-z_lcd0 = 5.9
-z_lcd1 = 7.36
+# stack (matches enclosure.sculta): back plate 0..1.0; PCB 3.2..4.4 (components on its back);
+# brass standoffs 2.5 mm 4.4..6.9; perspex slab 1.15 mm 6.9..8.05; LCD 1.45 mm 8.05..9.50
+persp_w = 18.9
+persp_l = 35.5
+persp_t = 1.15
+z_pcb0 = 3.2
+z_pcb1 = 4.4
+z_persp0 = 6.9
+z_persp1 = 8.05
+z_lcd0 = 8.05
+z_lcd1 = 9.50
 
-hx  = 8.30          # USB-end pair 16.6 mm apart (measured against the 20.32 mm board width)
-hx2 = 7.13          # far-end pair 14.25 mm apart (closer together, per the photos)
-hy0 = -(pcb_l / 2) + 2.0
-hy1 = (pcb_l / 2) - 2.0
-hole_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
+hx  = 6.64          # far-end pair 13.28 mm apart (mechanical drawing)
+hx2 = 8.10          # USB-end pair ~16.2 mm apart (scaled from the drawing/photo, closer at the far end)
+hy0 = -(pcb_l / 2) + 2.4
+hy1 = (pcb_l / 2) - 2.4
+hole_xy = [[hx2, hy0], [-hx2, hy0], [hx, hy1], [-hx, hy1]]
 
 # --- PCB (rounded corners, r ~2.2 mm as in the photos) ---
 dev_pcb = extrude2d(rect2d(pcb_w, pcb_l, r = 2.2, segs = 8), z_pcb0, z_pcb1)
   | mat("pcb", color = (0.03, 0.22, 0.10), roughness = 0.6)
+
+# --- perspex backing slab under the LCD (1.15 mm), sitting on the 4 brass standoffs ---
+dev_perspex = extrude2d(rect2d(persp_w, persp_l, r = 1.0, segs = 6), z_persp0, z_persp1)
+  | mat("perspex", color = (0.78, 0.86, 0.92), roughness = 0.15, metallic = 0.0)
 
 # --- LCD module (glass + driver, overhangs the PCB at both ends, softly rounded corners) ---
 dev_lcd = extrude2d(rect2d(lcd_w, lcd_l, r = 1.2, segs = 6), z_lcd0, z_lcd1)
@@ -40,7 +50,7 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.80, z_pcb0 - 1.4, at = [[p[0], p[1], (1.4 + z_pcb0) / 2] for p in hole_xy])
+dev_standoffs = cyl(1.80, 2.5, at = [[p[0], p[1], (z_pcb1 + z_persp0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
 dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in hole_xy])

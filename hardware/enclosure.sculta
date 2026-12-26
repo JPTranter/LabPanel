@@ -37,7 +37,7 @@ units("mm")
 
 # --- board / panel numbers (from Waveshare) ---
 pcb_w   = 20.32
-pcb_l   = 32.00
+pcb_l   = 36.37
 lcm_w   = 19.39
 lcm_l   = 36.28
 aa_w    = 17.39
@@ -65,14 +65,14 @@ win_l   = aa_l + 2 * 0.25                # 32.85
 reb_w   = lcm_w + 0.6                    # 19.99
 reb_l   = lcm_l + 0.6                    # 36.88
 
-# --- Z stack (total 9.0 mm) ---
-z_back      = 1.4      # back cover plate (outer face z = 0)
-z_body0     = 1.4      # body sits on the back plate
-z_body1     = 7.6      # body top rim (under the bezel crown)
-z_reb0      = 5.9      # LCD rebate floor (0.3 above the PCB top face)
-z_reb1      = 7.4      # LCD rebate top (1.46 mm LCD + 0.04)
-z_crown0    = 7.65     # curved crown underside (edges)
-z_crown1    = 9.0      # curved crown peak at x = 0
+# --- Z stack (total 11.0 mm): back plate, PCB, 2.5 standoffs, 1.15 perspex slab, 1.45 LCD ---
+z_back      = 1.0      # back cover plate (outer face z = 0)
+z_body0     = 1.0      # body sits on the back plate
+z_body1     = 9.5      # body top rim (under the bezel crown)
+z_reb0      = 9.45     # LCD rebate floor (0.05 above LCD underside 9.5? LCD sits 8.05..9.50)
+z_reb1      = 9.55     # LCD rebate top
+z_crown0    = 9.55     # curved crown underside (edges)
+z_crown1    = 11.0     # curved crown peak at x = 0
 crown_sag   = 0.35     # crown drop at x = +/-W/2
 
 # ============================ helpers ============================
@@ -101,11 +101,11 @@ body = body | cut(cyl(0.9, 3.0, at = [bw / 2 + 0.3, btn_y, btn_z], rot = [0, 90,
 # the board keeps its four brass standoffs (3.0 mm); calibrated from the back photo against the
 # 20.32 x 32 mm PCB outline: 2.0 mm in from both short edges, the pair at the USB end 16.6 mm
 # apart and the pair opposite the USB closer together, 14.25 mm apart
-hx  = 8.30          # across half-spacing at the USB end  (16.6 apart)
-hx2 = 7.13          # across half-spacing at the far end  (14.25 apart)
-hy0 = -(pcb_l / 2) + 2.0
-hy1 = (pcb_l / 2) - 2.0
-screw_xy = [[hx, hy0], [-hx, hy0], [hx2, hy1], [-hx2, hy1]]
+hx  = 6.64          # across half-spacing at the far end  (13.28 apart, per the drawing)
+hx2 = 8.10          # across half-spacing at the USB end  (16.2 apart)
+hy0 = -(pcb_l / 2) + 2.4
+hy1 = (pcb_l / 2) - 2.4
+screw_xy = [[hx2, hy0], [-hx2, hy0], [hx, hy1], [-hx, hy1]]
 # snap grooves on the outer wall (bezel and back snap beads seat here)
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 6.8, 7.35)
                   | cut(plan_at(bw - 0.5, bl - 0.5, rc - cover_w - gap - 0.25, 6.7, 7.45)))
