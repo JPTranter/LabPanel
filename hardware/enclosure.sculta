@@ -1,20 +1,20 @@
-# LabPanel enclosure — minimum-wall three-part shell for a 0.4 mm nozzle (2 perimeters)
-# Units mm, Z up. Walls, crown and back plate are all 0.8 mm = 2 x 0.4 mm extrusion lines;
-# a 0.4 mm layer height gives the same 0.8 mm for top/bottom (2 layers).
+# LabPanel enclosure — two parts, 0.8 mm minimum walls (2 x 0.4 mm lines), white PETG
+# Units mm, Z up. Front (screen) faces +Z.
 #
 # Parts (render with --scene):
-#   bezel : curved-front cover, pushes on from the FRONT (snap bead)
-#   body  : mid frame — LCD rebate from front, PCB/perspex/LCD cavity open to the rear
-#   back  : flat 0.8 mm rear cover, pushes on from the REAR; 3M tape goes straight on the flat back
+#   top  : one-piece front shell that wraps the whole unit; the front face is a 0.8 mm (2-line)
+#          lip over the LCD border, with a window opening on the active area; curved slightly
+#          across the width; side button pods (BOOT flexible pad, RST pinhole); USB + FPC mouths.
+#   back : flat 0.8 mm plate that pushes in from the REAR inside the shell and snugs the stack
+#          (standoffs + PCB + perspex + LCD) up against the front; 3M tape sticks on its flat back.
+# No LED hole: the WS2812 shines through the white PETG (glow through the shell).
 #
-# Board numbers (Waveshare drawing): PCB 20.32 x 36.37 x 1.15; LCD glass 19.39 x 36.28 x 1.45;
+# Board (Waveshare drawing): PCB 20.32 x 36.37 x 1.15; LCD glass 19.39 x 36.28 x 1.45;
 # active area 17.39 x 32.35; perspex slab 18.9 x 35.5 x 2.5; 2.5 mm brass standoffs behind PCB.
-# Stack: back plate 0.8 | standoffs 2.5 | PCB 1.15 | perspex 2.5 | LCD 1.45 = LCD front at z 8.40.
-# Side buttons (BOOT left, RST right) are on the PCB back ~7.3 mm from the USB end, nubs pointing
-# 180 deg apart out the two long sides; LED shines out the right side near the USB end.
+# Stack: back plate 0.8 | standoffs 2.5 | PCB 1.15 | perspex 2.5 | LCD 1.45 = 7.60 (drawing).
 units("mm")
 
-# --- board / panel numbers ---
+# --- board / panel ---
 pcb_w   = 20.32
 pcb_l   = 36.37
 pcb_t   = 1.15
@@ -23,120 +23,62 @@ lcm_l   = 36.28
 aa_w    = 17.39
 aa_l    = 32.35
 
-# --- print thicknesses: 2 x 0.4 mm lines ---
-t_wall  = 0.8          # walls / skirts
-t_top   = 0.8          # crown thickness (2 perimeters)
-t_back  = 0.8          # back cover plate
+# --- print minimum: 2 x 0.4 mm lines ---
+t       = 0.8          # every wall, front lip and back plate
 
-# --- envelope (tightest that clears the parts) ---
-clr     = 0.25         # board clearance
-gap     = 0.2          # sliding cover-over-body gap
-biw     = pcb_w + 2 * clr              # 20.82 cavity width
-bil     = lcm_l + 2 * clr              # 36.78 cavity length
-bw      = biw + 2 * t_wall             # 22.42 body outer width
-bl      = bil + 2 * t_wall             # 38.38 body outer length
-W       = bw + 2 * gap + 2 * t_wall    # 24.42 outer cover width
-L       = bl + 2 * gap + 2 * t_wall    # 40.38 outer cover length
-rc      = 4.5          # outer corner radius
-rcb     = rc - t_wall - gap            # body corner radius
-win_w   = aa_w + 2 * 0.25              # 17.89 LCD window
-win_l   = aa_l + 2 * 0.25              # 32.85
-reb_w   = lcm_w + 0.6                  # 19.99 LCD rebate
-reb_l   = lcm_l + 0.6                  # 36.58
+# --- envelope ---
+clr     = 0.25         # clearance around the PCB
+biw     = pcb_w + 2 * clr      # 20.82 inner cavity width
+bil     = pcb_l + 2 * clr      # 36.87 inner cavity length
+W       = biw + 2 * t          # 22.42 outer width
+L       = bil + 2 * t          # 38.47 outer length
+rc      = 4.5
+win_w   = aa_w + 0.10          # 17.49 window
+win_l   = aa_l + 0.10          # 32.45
+reb_w   = lcm_w + 0.40         # 19.79 rebate for the LCD glass
+reb_l   = lcm_l + 0.40         # 36.68
 
-# --- Z positions ---
-standoff_h = 2.5
-z_pcb0  = t_back + standoff_h          # 3.30 PCB back face
-z_pcb1  = z_pcb0 + pcb_t               # 4.45 PCB front face
-z_lcd0  = z_pcb1 + 2.5 + 1.45          # 8.40? no: perspex 2.5 + lcd 1.45 -> wait below
-z_lcd1  = z_pcb1 + 2.5 + 1.45          # LCD front = PCB front + 2.5 perspex + 1.45 LCD = 8.40
-# NOTE: z_lcd0 is the LCD underside = z_pcb1 + 2.5 perspex
-z_lcd0  = z_pcb1 + 2.5
-z_lcd1  = z_lcd0 + 1.45                # 8.40
-z_body0 = t_back                        # 0.80 body sits on back plate
-z_body1 = z_lcd1 + 0.05                 # 8.45 body top rim
-z_crown_top = 9.55                      # crown peak (0.8 thick, curved 0.35 sag)
-crown_sag   = 0.35
-z_reb0  = z_lcd0                        # rebate floor = LCD underside 6.95
-z_reb1  = z_body1                       # rebate top 8.45
-z_skirt_b0 = t_back                     # back skirt 0.8 .. 2.2
-z_skirt_b1 = t_back + 1.4               # 2.2
-z_skirt_f0 = z_body1 - 1.4              # 7.05
-z_skirt_f1 = z_body1                    # 8.45
+# --- Z stack (recessed back piece 0.2, then 7.60 device stack, then 0.8 lip) ---
+z_recess = 0.2                 # back piece sits 0.2 inside the rear rim (protects the tape edge)
+z_back0  = z_recess            # 0.20
+z_back1  = z_back0 + t         # 1.00 back piece top face
+z_pcb0   = z_back1 + 2.5       # 3.50 PCB back face (2.5 mm standoffs)
+z_pcb1   = z_pcb0 + pcb_t      # 4.65
+z_persp1 = z_pcb1 + 2.5        # 7.15
+z_lcd0   = z_persp1            # 7.15 LCD underside
+z_lcd1   = z_lcd0 + 1.45       # 8.60 LCD front face
+z_front1 = z_lcd1 + t          # 9.40 outer front face
+sag      = 0.30                # gentle crown across the width (front face only)
 
-# bezel crown underside follows the top arc minus 0.8 thickness
-def crown_top(x) = z_crown_top - crown_sag * (x / (W / 2)) ** 2
-def crown_bot(x) = crown_top(x) - t_top
+# button station
+btn_y = -(pcb_l / 2) + 7.3
+btn_z = z_pcb0 - 0.75          # 2.75 centre of the right-angle switches
 
-# ============================ helpers ============================
 def plan_at(w, l, r, z0, z1) = extrude2d(rect2d(w, l, r = r, segs = 8), z0, z1)
 
-# ============================ BODY ============================
-body = plan_at(bw, bl, rcb, z_body0, z_body1)
-body = body | cut(plan_at(biw, bil, 3.0, 0.4, z_reb0))                  # inner cavity (PCB + perspex)
-body = body | cut(plan_at(reb_w, reb_l, 1.6, z_reb0, z_reb1))           # LCD rebate from the front
-body = body | cut(plan_at(win_w, win_l, 1.2, z_reb1 - 0.1, 10.5))       # window opening
-# USB-C mouth through the bottom end wall (cable/plug, z centre 3.6 -> spans 1.4..5.8)
-body = body | cut(box(15.0, 4.0, 4.4, at = [0, -bl / 2, 3.6]))
+# ============================ TOP (wraps the whole unit) ============================
+top = plan_at(W, L, rc, 0.0, z_front1)
+top = top | cut(plan_at(biw, bil, 3.0, -0.5, z_lcd0))               # main cavity, open to the rear
+top = top | cut(plan_at(reb_w, reb_l, 1.6, z_lcd0 - 0.01, z_front1 + 0.5))  # LCD rebate / seat
+top = top | cut(plan_at(win_w, win_l, 1.2, z_lcd1 - 0.1, z_front1 + 1.0))   # window on the active area
+# USB-C mouth through the bottom end wall (centred on the receptacle)
+top = top | cut(box(15.0, 4.0, 4.4, at = [0, -L / 2, 3.7]))
 # FPC slot in the top wall (between PCB and perspex)
-body = body | cut(box(10.0, 4.0, 2.2, at = [0, bl / 2, 5.7]))
-# --- side button pods, on the two long walls at the button station ---
-btn_y = -(pcb_l / 2) + 7.3
-btn_z = z_pcb0 - 0.75                   # 2.55 centre of the right-angle switch body
-# BOOT (left): hollow pod, 0.8 mm flexible outer skin (2 perimeters), cantilever pad cut by 2 slots
-body = body | add(box(1.5, 6.0, 2.8, at = [-bw / 2 - 0.75, btn_y, btn_z]))
-body = body | cut(box(2.2, 4.6, 1.7, at = [-bw / 2 - 0.15, btn_y, btn_z]))   # cavity, leaves 0.8 skin
-body = body | cut(box(0.8, 0.6, 1.5, at = [-bw / 2 - 1.25, btn_y - 1.7, btn_z + 0.1]))
-body = body | cut(box(0.8, 0.6, 1.5, at = [-bw / 2 - 1.25, btn_y + 1.7, btn_z + 0.1]))
+top = top | cut(box(10.0, 4.0, 2.2, at = [0, L / 2, 5.8]))
+# --- side button pods on the two long walls (nubs point 180 deg apart) ---
+# BOOT (left): hollow pod, 0.8 mm flexible outer skin (2 lines) with two U-cut slots for a pad
+top = top | add(box(1.6, 6.0, 2.8, at = [-W / 2 - 0.8, btn_y, btn_z]))
+top = top | cut(box(1.7, 4.6, 1.7, at = [-W / 2 + 0.75, btn_y, btn_z]))      # cavity: leaves 0.8 skin
+top = top | cut(box(0.9, 0.6, 1.5, at = [-W / 2 - 1.2, btn_y - 1.7, btn_z + 0.1]))
+top = top | cut(box(0.9, 0.6, 1.5, at = [-W / 2 - 1.2, btn_y + 1.7, btn_z + 0.1]))
 # RST (right): solid tab with a 1.8 mm pinhole on the nub axis
-body = body | add(box(1.0, 3.2, 2.8, at = [bw / 2 + 0.5, btn_y, btn_z]))
-body = body | cut(cyl(0.9, 3.2, at = [bw / 2 + 0.4, btn_y, btn_z], rot = [0, 90, 0]))
-# --- snap grooves in the body outer wall ---
-body = body | cut(plan_at(bw + 2.0, bl + 2.0, rcb + 1.0, z_skirt_b0 + 0.35, z_skirt_b0 + 0.95)
-                  | cut(plan_at(bw - 0.3, bl - 0.3, rcb - 0.15, z_skirt_b0 + 0.25, z_skirt_b0 + 1.05)))
-body = body | cut(plan_at(bw + 2.0, bl + 2.0, rcb + 1.0, z_skirt_f0 + 0.35, z_skirt_f0 + 0.95)
-                  | cut(plan_at(bw - 0.3, bl - 0.3, rcb - 0.15, z_skirt_f0 + 0.25, z_skirt_f0 + 1.05)))
-# --- LED side aperture (WS2812 on PCB back at the right side) ---
-led_y = -(pcb_l / 2) + 10.5
-led_z = z_pcb0 - 0.4
-body = body | cut(cyl(1.5, 5.0, at = [bw / 2 + 1.0, led_y, led_z], rot = [0, 90, 0]))
+top = top | add(box(1.0, 3.4, 2.8, at = [W / 2 + 0.5, btn_y, btn_z]))
+top = top | cut(cyl(0.9, 3.6, at = [W / 2 + 0.5, btn_y, btn_z], rot = [0, 90, 0]))
 
-# ============================ BEZEL ============================
-# curved crown: top arc (peak 9.55, sag 0.35), underside = top - 0.8 (2 perimeters everywhere)
-crown_pts = [[-W / 2 + i * (W / 12.0), crown_top(-W / 2 + i * (W / 12.0))] for i in range(13)]
-  + [[W / 2 - i * (W / 12.0), crown_bot(W / 2 - i * (W / 12.0))] for i in range(13)]
-_crown = extrude2d(crown_pts, -L / 2, L / 2, plane = "xz")
-_crown = _crown | intersect(plan_at(W + 1.0, L + 1.0, rc + 0.5, -1, 13))
-# 0.8 skirt sliding over the body front rim
-_skirt = plan_at(W, L, rc, z_skirt_f0, z_skirt_f1) | cut(plan_at(W - 2 * t_wall, L - 2 * t_wall, rc - t_wall, z_skirt_f0 - 0.3, z_skirt_f1 + 0.3))
-_skirt = _skirt | cut(box(W + 4, 6.2, 4.0, at = [0, btn_y, btn_z]))          # window for the button pods
-bezel = _crown | add(_skirt)
-bezel = bezel | cut(plan_at(win_w, win_l, 1.2, 7.2, 10.5))                   # LCD window through the crown
-bezel = bezel | cut(box(15.0, 4.0, 4.4, at = [0, -L / 2 + 1.0, 3.6]))        # USB mouth in the skirt
-bezel = bezel | cut(cyl(1.5, 5.0, at = [W / 2 - 1.0, led_y, led_z], rot = [0, 90, 0]))  # LED bore, clean through the skirt
-# snap bead on the bezel inner wall
-bezel = bezel | add(plan_at(W - 2 * t_wall + 0.3, L - 2 * t_wall + 0.3, rc - t_wall + 0.15, z_skirt_f0 + 0.45, z_skirt_f0 + 0.85)
-                    | cut(plan_at(bw - 0.1, bl - 0.1, rcb - 0.05, z_skirt_f0 + 0.35, z_skirt_f0 + 0.95)))
-
-# ============================ BACK COVER ============================
-back = plan_at(W, L, rc, 0, t_back)
-_back_skirt = plan_at(W, L, rc, z_skirt_b0, z_skirt_b1) | cut(plan_at(W - 2 * t_wall, L - 2 * t_wall, rc - t_wall, z_skirt_b0 - 0.3, z_skirt_b1 + 0.3))
-_back_skirt = _back_skirt | cut(box(W + 4, 6.2, 4.0, at = [0, btn_y, btn_z])) # window for the button pods
-back = back | add(_back_skirt)
-back = back | cut(box(15.0, 4.0, 4.4, at = [0, -L / 2 + 1.0, 3.6]))          # USB mouth in the skirt
-back = back | cut(cyl(1.5, 5.0, at = [W / 2 - 1.0, led_y, led_z], rot = [0, 90, 0]))    # LED bore, clean through the skirt
-# four M2 clearance holes on the brass-standoff pattern (far pair 13.28, USB pair 16.2)
-hx  = 6.64
-hx2 = 8.10
-hy0 = -(pcb_l / 2) + 2.4
-hy1 = (pcb_l / 2) - 2.4
-screw_xy = [[hx2, hy0], [-hx2, hy0], [hx, hy1], [-hx, hy1]]
-back = back | cut(cyl(1.15, 3.0, at = [[p[0], p[1], 0.5] for p in screw_xy]))
-# 3M removable tape sticks straight on the flat 0.8 mm back (no recess: < 2 layers would be too thin)
-# snap bead on the back skirt inner wall
-back = back | add(plan_at(W - 2 * t_wall + 0.3, L - 2 * t_wall + 0.3, rc - t_wall + 0.15, z_skirt_b0 + 0.45, z_skirt_b0 + 0.85)
-                  | cut(plan_at(bw - 0.1, bl - 0.1, rcb - 0.05, z_skirt_b0 + 0.35, z_skirt_b0 + 0.95)))
+# ============================ BACK (flat plate, push-in from the rear) ============================
+back = plan_at(W - 2 * t - 0.15, L - 2 * t - 0.15, rc - t, z_back0, z_back1)
+# (0.075 mm clearance per side -> snug friction fit; 3M tape sticks on its flat rear face)
 
 # ============================ export ============================
-bezel = bezel | group("bezel")
-back  = back  | group("back")
+top  = top  | group("top")
+back = back | group("back")

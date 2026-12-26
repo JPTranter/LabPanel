@@ -17,14 +17,14 @@ hole_dy = 20.32
 hole_in = 2.40
 
 # stack per the drawing (total 7.60 = standoffs 2.5 + PCB 1.15 + perspex 2.5 + LCD 1.45):
-# back plate 0..0.8 (2 perimeters); 2.5 mm brass standoffs 0.8..3.3 on the PCB back; PCB 3.3..4.45;
-# perspex slab 2.5 mm 4.45..6.95 directly on the PCB front; LCD 1.45 mm 6.95..8.40
+# back plate 0.2..1.0 (0.8 thick, recessed 0.2); 2.5 mm brass standoffs 1.0..3.5; PCB 3.5..4.65;
+# perspex slab 2.5 mm 4.65..7.15 directly on the PCB front; LCD 1.45 mm 7.15..8.60
 # (5.10 = PCB 1.15 + perspex 2.5 + LCD 1.45)
 persp_w = 18.9
 persp_l = 35.5
 persp_t = 2.5
 standoff_h = 2.5
-z_pcb0 = 0.8 + standoff_h
+z_pcb0 = 1.0 + standoff_h
 z_pcb1 = z_pcb0 + pcb_t
 z_persp0 = z_pcb1
 z_persp1 = z_persp0 + persp_t
@@ -53,11 +53,11 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.80, standoff_h, at = [[p[0], p[1], (0.8 + z_pcb0) / 2] for p in hole_xy])
+dev_standoffs = cyl(1.80, standoff_h, at = [[p[0], p[1], (1.0 + z_pcb0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
-dev_screws = add([cyl(0.8, 0.5, at = [sx, sy, 0.55]) for (sx, sy) in hole_xy])
-  | add([cyl(1.65, 0.4, at = [sx, sy, 0.35]) for (sx, sy) in hole_xy])
+dev_screws = add([cyl(0.8, 0.5, at = [sx, sy, 0.75]) for (sx, sy) in hole_xy])
+  | add([cyl(1.65, 0.4, at = [sx, sy, 0.55]) for (sx, sy) in hole_xy])
   | mat("steel", color = (0.62, 0.64, 0.68), metallic = 0.9, roughness = 0.3)
 
 # --- USB-C receptacle, centred on the USB short edge (y = -16) ---
