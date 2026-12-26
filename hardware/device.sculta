@@ -6,7 +6,7 @@ units("mm")
 
 pcb_w  = 20.32
 pcb_l  = 36.37
-pcb_t  = 1.2
+pcb_t  = 1.15
 lcd_w  = 19.39
 lcd_l  = 36.28
 lcd_t  = 1.45
@@ -16,16 +16,17 @@ hole_dx = 13.28
 hole_dy = 20.32
 hole_in = 2.40
 
-# stack (matches enclosure.sculta): back plate 0..1.0; PCB 3.2..4.4 (components on its back);
-# 1.15 mm spacers 4.4..5.55; perspex slab 2.5 mm 5.55..8.05; LCD 1.45 mm 8.05..9.50
-# (5.10 = 1.15 + 2.5 perspex + 1.45 LCD above the PCB front, as on the drawing)
+# stack per the drawing (total 7.60 = standoffs 2.5 + PCB 1.15 + perspex 2.5 + LCD 1.45):
+# back plate 0..1.0; 2.5 mm brass standoffs 1.0..3.5 on the PCB back; PCB 3.5..4.65;
+# perspex slab 2.5 mm 4.65..7.15 directly on the PCB front; LCD 1.45 mm 7.15..8.60
+# (5.10 = PCB 1.15 + perspex 2.5 + LCD 1.45)
 persp_w = 18.9
 persp_l = 35.5
 persp_t = 2.5
-spacer_h = 1.15
-z_pcb0 = 3.2
-z_pcb1 = 4.4
-z_persp0 = z_pcb1 + spacer_h
+standoff_h = 2.5
+z_pcb0 = 1.0 + standoff_h
+z_pcb1 = z_pcb0 + pcb_t
+z_persp0 = z_pcb1
 z_persp1 = z_persp0 + persp_t
 z_lcd0 = z_persp1
 z_lcd1 = z_lcd0 + lcd_t
@@ -40,7 +41,7 @@ hole_xy = [[hx2, hy0], [-hx2, hy0], [hx, hy1], [-hx, hy1]]
 dev_pcb = extrude2d(rect2d(pcb_w, pcb_l, r = 2.2, segs = 8), z_pcb0, z_pcb1)
   | mat("pcb", color = (0.03, 0.22, 0.10), roughness = 0.6)
 
-# --- perspex backing slab under the LCD (2.5 mm), on 1.15 mm spacers over the PCB ---
+# --- perspex backing slab under the LCD (2.5 mm), directly on the PCB front ---
 dev_perspex = extrude2d(rect2d(persp_w, persp_l, r = 1.0, segs = 6), z_persp0, z_persp1)
   | mat("perspex", color = (0.78, 0.86, 0.92), roughness = 0.15, metallic = 0.0)
 
@@ -52,7 +53,7 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.80, spacer_h, at = [[p[0], p[1], (z_pcb1 + z_persp0) / 2] for p in hole_xy])
+dev_standoffs = cyl(1.80, standoff_h, at = [[p[0], p[1], (1.0 + z_pcb0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
 dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in hole_xy])
@@ -66,7 +67,7 @@ dev_usb = box(9.0, 5.2, 3.2, at = [0, -(pcb_l / 2) + 1.6, 4.2])
 # --- right-angle RST (right long edge) and BOOT (left long edge) tactile switches on the PCB
 #     back, ~7.3 mm from the USB end; their black nubs point 180 deg apart OUT THE TWO SIDES ---
 btn_y = -(pcb_l / 2) + 7.3
-btn_z = 3.65
+btn_z = 2.75
 dev_rst  = box(3.2, 4.6, 1.5, at = [  pcb_w / 2 - 1.6, btn_y, btn_z])
   | add(box(1.6, 2.2, 1.2, at = [ pcb_w / 2 + 0.8, btn_y, btn_z]))
   | mat("tactile", color = (0.85, 0.85, 0.82), roughness = 0.5)
@@ -91,5 +92,5 @@ dev_fpc = box(8.0, 0.25, 0.8, at = [0, lcd_l / 2 + 0.2, (z_pcb1 + z_lcd0) / 2])
   | mat("fpc", color = (0.78, 0.50, 0.12), roughness = 0.5)
 
 # assemble a device group for clean exports
-device = [dev_pcb, dev_lcd, dev_screen, dev_standoffs, dev_screws, dev_usb, dev_rst, dev_boot,
+device = [dev_pcb, dev_perspex, dev_lcd, dev_screen, dev_standoffs, dev_screws, dev_usb, dev_rst, dev_boot,
           dev_led, dev_sd, dev_sdcard, dev_fpc]

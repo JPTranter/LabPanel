@@ -65,14 +65,14 @@ win_l   = aa_l + 2 * 0.25                # 32.85
 reb_w   = lcm_w + 0.6                    # 19.99
 reb_l   = lcm_l + 0.6                    # 36.88
 
-# --- Z stack (total 11.0 mm): back plate, PCB, 1.15 spacers, 2.5 perspex slab, 1.45 LCD ---
+# --- Z stack (total 10.1 mm): back plate 1.0, standoffs 2.5, PCB 1.15, perspex 2.5, LCD 1.45 ---
 z_back      = 1.0      # back cover plate (outer face z = 0)
 z_body0     = 1.0      # body sits on the back plate
-z_body1     = 9.5      # body top rim (under the bezel crown)
-z_reb0      = 9.45     # LCD rebate floor (0.05 above LCD underside 9.5? LCD sits 8.05..9.50)
-z_reb1      = 9.55     # LCD rebate top
-z_crown0    = 9.55     # curved crown underside (edges)
-z_crown1    = 11.0     # curved crown peak at x = 0
+z_body1     = 8.6      # body top rim (= LCD front face 1.0+2.5+1.15+2.5+1.45)
+z_reb0      = 8.55     # LCD rebate floor
+z_reb1      = 8.65     # LCD rebate top
+z_crown0    = 8.65     # curved crown underside (edges)
+z_crown1    = 10.1     # curved crown peak at x = 0
 crown_sag   = 0.35     # crown drop at x = +/-W/2
 
 # ============================ helpers ============================
@@ -89,7 +89,7 @@ body = body | cut(box(15.0, 4.0, 5.0, at = [0, -bl / 2, 4.2]))
 body = body | cut(box(10.0, 4.0, 2.4, at = [0, bl / 2, 6.3]))
 # side button pods on the two LONG walls, ~7.3 mm from the USB end (nubs point 180 deg apart)
 btn_y = -(pcb_l / 2) + 7.3
-btn_z = 3.65
+btn_z = 2.75
 # BOOT (left side): hollow pod + flexible 0.55 mm skin + cantilever pad (U-cut slots), open to cavity
 body = body | add(box(0.9, 6.0, 2.6, at = [-bw / 2 - 0.45, btn_y, btn_z]))
 body = body | cut(box(1.6, 4.6, 1.8, at = [-11.15, btn_y, btn_z]))
