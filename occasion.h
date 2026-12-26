@@ -24,7 +24,8 @@ enum OccEffect { FX_NONE = 0, FX_XMAS, FX_EASTER, FX_NEWYEAR, FX_BDAY, FX_ANNIV,
 struct OccInfo {
   const char *line[3];
   int nlines;
-  int effect;
+  int effect;   // accent colour + LED effect
+  int occ;      // Occasion: picks the greeting icon (each event has its own pixel-art icon)
 };
 
 // Anonymous Gregorian computus: returns day-of-month, sets month (3 or 4).
@@ -51,7 +52,7 @@ inline int nth_weekday(int y, int m, int wday, int n) {
 }
 
 inline OccInfo occasion_for(int y, int m, int d) {
-  OccInfo none = {{"", "", ""}, 0, FX_NONE};
+  OccInfo none = {{"", "", ""}, 0, FX_NONE, OCC_NONE};
   int em = 0, ed = 0;
   easter_date(y, &em, &ed);
   static const int dim[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -63,27 +64,27 @@ inline OccInfo occasion_for(int y, int m, int d) {
   };
 
 #ifdef PD_BDAY_A_M
-  if (m == PD_BDAY_A_M && d == PD_BDAY_A_D) return {{"HAPPY", "BIRTHDAY", "<NAME_A>"}, 3, FX_BDAY};
+  if (m == PD_BDAY_A_M && d == PD_BDAY_A_D) return {{"HAPPY", "BIRTHDAY", "<NAME_A>"}, 3, FX_BDAY, OCC_BDAY_A};
 #endif
 #ifdef PD_BDAY_B_M
-  if (m == PD_BDAY_B_M && d == PD_BDAY_B_D) return {{"HAPPY", "BIRTHDAY", "<NAME_B>"}, 3, FX_BDAY};
+  if (m == PD_BDAY_B_M && d == PD_BDAY_B_D) return {{"HAPPY", "BIRTHDAY", "<NAME_B>"}, 3, FX_BDAY, OCC_BDAY_B};
 #endif
 #ifdef PD_ANNIV_M
-  if (m == PD_ANNIV_M && d == PD_ANNIV_D) return {{"HAPPY", "ANNIVERSARY", ""}, 2, FX_ANNIV};
+  if (m == PD_ANNIV_M && d == PD_ANNIV_D) return {{"HAPPY", "ANNIVERSARY", ""}, 2, FX_ANNIV, OCC_ANNIV};
 #endif
-  if (m == 12 && d == 25) return {{"MERRY", "CHRISTMAS", ""}, 2, FX_XMAS};
-  if (m == 1 && d == 1) return {{"HAPPY", "NEW YEAR", ""}, 2, FX_NEWYEAR};
-  if (is_easter(-2)) return {{"GOOD", "FRIDAY", ""}, 2, FX_EASTER};
-  if (is_easter(-1)) return {{"EASTER", "SATURDAY", ""}, 2, FX_EASTER};
-  if (is_easter(0)) return {{"HAPPY", "EASTER", ""}, 2, FX_EASTER};
-  if (is_easter(1)) return {{"EASTER", "MONDAY", ""}, 2, FX_EASTER};
-  if (m == 1 && d == 26) return {{"HAPPY", "AUSTRALIA", "DAY"}, 3, FX_HOLIDAY};
-  if (m == 4 && d == 25) return {{"ANZAC", "DAY", ""}, 2, FX_HOLIDAY};
-  if (m == 12 && d == 26) return {{"HAPPY", "BOXING DAY", ""}, 2, FX_HOLIDAY};
+  if (m == 12 && d == 25) return {{"MERRY", "CHRISTMAS", ""}, 2, FX_XMAS, OCC_CHRISTMAS};
+  if (m == 1 && d == 1) return {{"HAPPY", "NEW YEAR", ""}, 2, FX_NEWYEAR, OCC_NEWYEAR};
+  if (is_easter(-2)) return {{"GOOD", "FRIDAY", ""}, 2, FX_EASTER, OCC_GOODFRIDAY};
+  if (is_easter(-1)) return {{"EASTER", "SATURDAY", ""}, 2, FX_EASTER, OCC_EASTER_SAT};
+  if (is_easter(0)) return {{"HAPPY", "EASTER", ""}, 2, FX_EASTER, OCC_EASTER_SUN};
+  if (is_easter(1)) return {{"EASTER", "MONDAY", ""}, 2, FX_EASTER, OCC_EASTER_MON};
+  if (m == 1 && d == 26) return {{"HAPPY", "AUSTRALIA", "DAY"}, 3, FX_HOLIDAY, OCC_AUSTRALIA};
+  if (m == 4 && d == 25) return {{"ANZAC", "DAY", ""}, 2, FX_HOLIDAY, OCC_ANZAC};
+  if (m == 12 && d == 26) return {{"HAPPY", "BOXING DAY", ""}, 2, FX_HOLIDAY, OCC_BOXING};
   // Victoria: Labour Day = 2nd Monday of March; King's Birthday = 2nd Monday of June;
   // Melbourne Cup = 1st Tuesday of November.
-  if (m == 3 && d == nth_weekday(y, 3, 1, 2)) return {{"HAPPY", "LABOUR DAY", ""}, 2, FX_HOLIDAY};
-  if (m == 6 && d == nth_weekday(y, 6, 1, 2)) return {{"HAPPY", "KING'S", "BIRTHDAY"}, 3, FX_HOLIDAY};
-  if (m == 11 && d == nth_weekday(y, 11, 2, 1)) return {{"HAPPY", "MELBOURNE", "CUP"}, 3, FX_HOLIDAY};
+  if (m == 3 && d == nth_weekday(y, 3, 1, 2)) return {{"HAPPY", "LABOUR DAY", ""}, 2, FX_HOLIDAY, OCC_LABOUR};
+  if (m == 6 && d == nth_weekday(y, 6, 1, 2)) return {{"HAPPY", "KING'S", "BIRTHDAY"}, 3, FX_HOLIDAY, OCC_KINGS};
+  if (m == 11 && d == nth_weekday(y, 11, 2, 1)) return {{"HAPPY", "MELBOURNE", "CUP"}, 3, FX_HOLIDAY, OCC_CUP};
   return none;
 }

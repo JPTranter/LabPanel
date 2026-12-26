@@ -68,6 +68,17 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
   18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise
   (7, 8, 10, 11, 13, 15, 17, 24) · ticker (20–23) · alarm pulse.
-- Button: click = next page · double = page 1 · triple = refresh HA data · hold ≥ 0.6 s = brightness
-  ramp 2 %/100 ms, 5–50 %, direction flips each hold, bounces at the limits. While ramping (and
-  1.6 s after) the screen shows a BRIGHTNESS overlay with the value and a bar (full = 50 %).
+- Special-day icons (one per occasion, after its history): New Year = fireworks burst ·
+  Australia Day = Australian flag (26 Jan 1788 First Fleet, national day) · Labour Day = hard hat
+  (1856 eight-hour-day movement) · Good Friday = cross · Easter Saturday = paschal candle ·
+  Easter Sunday = egg · Easter Monday = bunny · ANZAC Day = red poppy (remembrance) ·
+  King's Birthday = crown · Melbourne Cup = gold trophy ("race that stops a nation") ·
+  Christmas = tree · Boxing Day = gift box (the "Christmas box" of 26 Dec) · birthday = cake ·
+  anniversary = heart. Icons show on 2-line greetings above the text.
+- Button: click = next page · double = page 1 · triple = refresh HA data · hold ≥ 0.6 s (any page)
+  = open the **Brightness UI**: two rows, LCD (screen backlight 5–50 %) and LED (RGB status LED
+  level 0–50 %). In the UI: click toggles the selected row · hold ramps the selected value up or
+  down in 5 % steps every 220 ms (direction flips on each new hold, bounces at the limits; the
+  display or LED changes live) · double click saves (both values are restore_value stores in
+  flash) and returns to the running page. Page advance and dwell animations pause while the UI is
+  open.
