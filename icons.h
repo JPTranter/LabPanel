@@ -6,6 +6,7 @@
 #pragma once
 #include "icons_pixel.h"
 #include "icons_metal.h"
+#include "icons_page.h"
 
 #include <cmath>
 #include <cstdint>
@@ -198,6 +199,23 @@ inline void metal_icon(Display &d, int idx, int x, int y) {
   for (int yy = 0; yy < LP_METAL_SZ; yy++) {
     for (int xx = 0; xx < LP_METAL_SZ; xx++) {
       uint16_t v = px[yy * LP_METAL_SZ + xx];
+      if (v == 0)
+        continue;
+      d.draw_pixel_at(x + xx, y + yy,
+                      Color((v >> 11) << 3, ((v >> 5) & 0x3F) << 2, (v & 0x1F) << 3));
+    }
+  }
+}
+
+// NB3 corner icon for a metric page (p = metric index); top-left corner at (x, y), 36 px.
+// Pages without an entry (metals, which use the label-side sprite) draw nothing.
+inline void page_icon(Display &d, int p, int x, int y) {
+  const uint16_t *px = lp_page_icon(p);
+  if (px == nullptr)
+    return;
+  for (int yy = 0; yy < LP_PAGEICON_SZ; yy++) {
+    for (int xx = 0; xx < LP_PAGEICON_SZ; xx++) {
+      uint16_t v = px[yy * LP_PAGEICON_SZ + xx];
       if (v == 0)
         continue;
       d.draw_pixel_at(x + xx, y + yy,

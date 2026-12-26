@@ -11,3 +11,6 @@ tools/icon_src/
 
 # full-size NB3 metal icon sources (1K PNGs); sprites tracked in tools/metal_icons/
 tools/metal_src/
+
+# full-size NB3 metric-icon sources (1K PNGs); sprites tracked in tools/page_icons/
+tools/page_src/

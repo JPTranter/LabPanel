@@ -96,6 +96,15 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
   18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise
   (7, 8, 10, 11, 13, 15, 17, 24) · ticker (20–23) · alarm pulse.
+- Metric corner icons (most metric pages, 36×36 bottom-right above the dwell bar; NB3 sprites
+  in `icons_page.h`, `tools/gen_page_icons.py`, sprites in `tools/page_icons/`): credits = coin
+  stack · day = desk calendar · hour = stopwatch · week = calendar week · month = calendar with
+  circled day · total used = battery gauge · budget = speedometer · temp = thermometer + sun ·
+  feels = thermometer + heat glow · humidity = water drop · dew point = drop on leaf · UV = sun ·
+  rain = cloud + rain · air = air swirl · NAS disk = hard drive · NAS temp = drive + thermometer ·
+  HomeLab mem = RAM stick · HomeLab CPU = microchip · EcoFlow = power station · SD = SD card ·
+  AUD/USD = two currency coins with exchange arrows · Bitcoin = golden B coin. Metal pages carry
+  their own sprite at the top-left (see below); other pages have no corner icon.
 - Special-day icons are **Nano Banana 3 pixel-art sprites** (44×44 RGB565 in `icons_pixel.h`,
   14 sprites; regenerate with `python tools/gen_occasion_icons.py [--force] [--only key]`; sprites
   in `tools/occ_icons/`, 1K sources gitignored in `tools/icon_src/`), one per occasion, tied to its

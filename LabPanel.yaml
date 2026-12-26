@@ -24,6 +24,7 @@ esphome:
     - art_blit.h
     - icons_pixel.h
     - icons_metal.h
+    - icons_page.h
     - icons.h
   on_boot:
     priority: 600
@@ -1120,6 +1121,10 @@ display:
           if (fillw > 0)
             it.filled_rectangle(16, 153, fillw, 5, fillc);
         }
+
+        // NB3 pixel-art corner icon for most metric pages (bottom-right, above the dwell bar)
+        if (jp >= 4)
+          labpanel_icons::page_icon(it, p, 276, 116);
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review).
         // AUD->USD (page 20) carries the same trend-vs-previous-day arrow as the metals and BTC.
