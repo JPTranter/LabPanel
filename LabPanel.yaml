@@ -363,6 +363,10 @@ light:
     # 0..1, and 0.33^2.8 ~ 0.045 (~11/255) made the LED look OFF. Disable gamma so the values
     # are sent as computed.
     gamma_correct: 0
+    # ESPHome lights also default to default_transition_length 1s: a perform() call every 150 ms
+    # restarted a 1 s fade each tick, so the LED only ever chased a moving average and looked
+    # static. 0 s makes every call an instant change.
+    default_transition_length: 0s
     chipset: ws2812
     name: RGB LED
     internal: true
