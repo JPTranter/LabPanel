@@ -55,10 +55,13 @@ label text on the top line (generated with Nano Banana 3). Full list in `docs/ME
 - Money under $1000 shows cents (`$42.71`); $1000+ drops them (`$1337`).
 - Amber value = warning threshold, red value = critical (it breathes/pulses). Thresholds per
   metric are in `docs/METRICS.md`.
-- **Grey value + amber `!` at the top right** = *stale*: that sensor has not reported within its
-  own expected cadence (e.g. weather 2 h, market feed 2 h, AI spend 6 h). It only shows daytime
-  06:00–23:00, so a quiet overnight sensor does not light up the whole night. The `!` is not an
-  error in the panel — check the HA sensor behind that page.
+- **Amber `STALE` tag at the top right** = *stale*: that sensor has not reported within its own
+  expected cadence (e.g. weather 2 h, market feed 2 h, AI spend 6 h, HomeLab memory 30 min,
+  EcoFlow 24 h). The value stays clearly readable in normal white — the tag just says "this is
+  the last known value, do not trust it blindly". Markets pages show an amber `!` instead of
+  `STALE` because the trend percentage shares that corner. Staleness only appears daytime
+  06:00–23:00, so a quiet overnight sensor does not light up the whole night. It is not an error
+  in the panel — check the HA sensor behind that page.
 - Markets pages show a trend: green ▲ / red ▼ with signed % vs the previous day (or 24 h for BTC);
   a dash means flat/unknown.
 - If no data has arrived yet at boot (HA not connected), pages show cached art instead of `--`.

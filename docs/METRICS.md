@@ -88,10 +88,14 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
 - Money: under $1000 shows cents as a small 52 px suffix; $1000+ drops cents.
 - Whole-number temperatures/dew point show no decimal (`20°`); real decimals are kept.
 - Main number 92 px, stepping down to 76 then 60 px to fit 292 px.
-- Stale: grey value + amber `!` (daytime 06:00–23:00) when not heard within the sensor's own
-  cadence: AI spend/credits 6 h · AI total used 12 h · AI budget 6 h · temp/feels/humidity/dew 2 h ·
+- Stale: the value stays in its normal colour (fully readable) and an amber `STALE` tag shows at
+  the top-right (markets show amber `!` because the trend % shares the corner); shown daytime
+  06:00–23:00 only, when a page has not heard from its sensor within the sensor's own cadence:
+  AI spend/credits 6 h · AI total used 12 h · AI budget 6 h · temp/feels/humidity/dew 2 h ·
   UV/rain 24 h · air PM2.5 6 h · NAS disk 7 d · NAS temp 2 h · HomeLab mem 30 min · HomeLab CPU temp
   2 h · EcoFlow 24 h · markets/FX feed > 2 h. SD used, clock, sunrise, sunset never stale.
+  (Each `on_value` stamps `g_seen[metric index]` — keep those indices in step with the metric
+  numbering; a mismatch makes a page permanently stale.)
 - Trend: markets ▲/▼ + signed percent top-right.
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
   18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise

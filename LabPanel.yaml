@@ -675,7 +675,7 @@ display:
 
       // palette (design review 2026-12-21)
       Color bg(0, 0, 0), fg(242, 245, 248), label_col(203, 213, 225);
-      Color unit_col(124, 140, 158), stale_col(138, 148, 160), track(30, 41, 59);
+      Color unit_col(124, 140, 158), track(30, 41, 59);
       Color c_ai(45, 212, 191), c_wx(56, 189, 248), c_lab(245, 158, 11), c_mkt(192, 132, 252);
       Color c_warn(251, 191, 36), c_crit(255, 77, 77);
       Color accent = c_ai;
@@ -1021,7 +1021,9 @@ display:
           bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 7200UL);
           if (old_feed) stale = true;
         }
-        Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : (stale ? stale_col : fg));
+        // Value colour is warn/crit only; a stale value stays fully readable (amber STALE tag
+        // top-right instead of grey text)
+        Color vcol = crit_flag ? c_crit : (warn_flag ? c_warn : fg);
         // Alarm pulse: warn/crit values breathe at ~0.9 Hz for as long as the page is in alarm.
         if (warn_flag || crit_flag) {
           float ph = (millis() % 100000UL) / 1000.0f;
@@ -1053,7 +1055,8 @@ display:
         int lbx, lby, lbw, lbh;
         it.get_text_bounds(0, 0, label, id(f_label), TextAlign::TOP_LEFT, &lbx, &lby, &lbw, &lbh);
         int lx = has_icon ? 52 : 16;
-        int max_right = (jp >= 4 && p >= 20) ? 194 : 294;   // keep clear of trend text / '!'
+        // keep clear of the trend text (markets) and of the stale tag (STALE / !) top-right
+        int max_right = (jp >= 4 && p >= 20) ? 194 : (stale ? 236 : 294);
         bool small_l = (lx + lbw > max_right);
         if (has_icon) {
           int iy = small_l ? 3 : 2;    // 36 px icon centre on the label ink centre (~20 px)
@@ -1064,7 +1067,15 @@ display:
         }
         const auto &label_font = small_l ? id(f_lbl2) : id(f_label);
         it.printf(lx, small_l ? 12 : 8, label_font, label_col, TextAlign::TOP_LEFT, "%s", label);
-        if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
+        if (stale) {
+          // stale = this sensor has not reported within its cadence; the value stays readable,
+          // the amber STALE tag explains why it should not be trusted (markets show "!" because
+          // the trend percentage shares that corner)
+          if (jp >= 4 && p >= 20)
+            it.printf(310, 10, id(f_lbl2), c_warn, TextAlign::TOP_RIGHT, "!");
+          else
+            it.printf(310, 12, id(f_lbl2), c_warn, TextAlign::TOP_RIGHT, "STALE");
+        }
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
         // The main font steps down (92 -> 76 -> 60 px) if the string would overrun the 304 px safe width.
@@ -1580,74 +1591,74 @@ sensor:
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[6] = millis();
+            id(g_seen)[7] = millis();
   - platform: homeassistant
     id: s_feels
     entity_id: sensor.local_temp_feels_like
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[7] = millis();
+            id(g_seen)[8] = millis();
   - platform: homeassistant
     id: s_humidity
     entity_id: sensor.local_humidity
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[8] = millis();
+            id(g_seen)[9] = millis();
   - platform: homeassistant
     id: s_dew
     entity_id: sensor.local_dew_point
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[9] = millis();
+            id(g_seen)[10] = millis();
   - platform: homeassistant
     id: s_uv
     entity_id: sensor.ha_weather_local_uv_max_index_0
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[10] = millis();
+            id(g_seen)[11] = millis();
   - platform: homeassistant
     id: s_rain
     entity_id: sensor.ha_weather_local_rain_chance_0
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[11] = millis();
+            id(g_seen)[12] = millis();
   - platform: homeassistant
     id: s_nas
     entity_id: sensor.nas_volume_1_volume_used
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[12] = millis();
+            id(g_seen)[14] = millis();
   - platform: homeassistant
     id: s_nastemp
     entity_id: sensor.nas_temperature
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[13] = millis();
+            id(g_seen)[15] = millis();
   - platform: homeassistant
     id: s_pvemem
     entity_id: sensor.homelab_memory_used
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[14] = millis();
+            id(g_seen)[16] = millis();
   - platform: homeassistant
     id: s_pvetemp
     entity_id: sensor.homelab_cpu_temp
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[15] = millis();
+            id(g_seen)[17] = millis();
   - platform: homeassistant
     id: s_eco
     entity_id: sensor.ups_battery_level
     on_value:
       then:
         - lambda: |-
-            id(g_seen)[16] = millis();
+            id(g_seen)[18] = millis();
