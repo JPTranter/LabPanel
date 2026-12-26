@@ -371,6 +371,11 @@ font:
     id: f_msg
     size: 44
     glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+' "
+  # 3-line greetings draw smaller (38 px) so the occasion icon fits above them too
+  - file: fonts/ChakraPetch-Bold.ttf
+    id: f_msg3
+    size: 38
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$.,:%°-+' "
 
 # Live LED ambient level in percent (adjust from Home Assistant, no reflash)
 number:
@@ -702,15 +707,15 @@ display:
         it.filled_rectangle(0, 0, 6, 172, accent);
         // Centre the whole greeting block on the panel for any line count: each line is drawn with
         // TextAlign::CENTER (anchor = centre of that line's ink box) at y = panel centre 86 + offset.
-        int step = occ.nlines == 2 ? 56 : 46;
-        // 2-line greetings get the occasion icon above the text (block moves down to make room);
-        // 3-line greetings fill the panel and keep the plain centred layout.
-        float gshift = occ.nlines == 2 ? 24.0f : 0.0f;
-        if (occ.nlines == 2)
-          labpanel_icons::occasion_icon(it, occ.occ, accent, 160, 30);
+        // EVERY greeting carries its occasion icon: 2-line uses f_msg 44 with icon cy 30; 3-line
+        // uses the 38 px face with a tighter 38 px step and icon cy 24 so icon + 3 lines fit 172 px.
+        bool three = occ.nlines >= 3;
+        int step = three ? 38 : 56;
+        float gshift = three ? 20.0f : 24.0f;
+        labpanel_icons::occasion_icon(it, occ.occ, accent, 160, three ? 24 : 30);
         for (int i = 0; i < occ.nlines; i++) {
           float cy = 86.0f + gshift + ((float) i - (float) (occ.nlines - 1) / 2.0f) * (float) step;
-          it.printf(163, (int) lroundf(cy), id(f_msg), accent, TextAlign::CENTER, "%s", occ.line[i]);
+          it.printf(163, (int) lroundf(cy), three ? id(f_msg3) : id(f_msg), accent, TextAlign::CENTER, "%s", occ.line[i]);
         }
       } else if (pg == weather_pg) {
         // Today's weather type: descriptor word(s) on the left, big icon on the right.
@@ -850,9 +855,13 @@ display:
             break;
           case 6: label = "AI BUDGET USED";
             // % of the OpenRouter budget (limit/interval read live from the OpenRouter API each
-            // feed fetch: currently the workspace budget, e.g. $10/day)
+            // feed fetch: currently the workspace budget, e.g. $10/day). One decimal, but never
+            // a trailing ".0": 1.2% -> "1.2%", 5.0% -> "5%".
             if (id(g_aibud_pct) > 0.0f || id(g_feed_ts) != 0) {
-              float v = id(g_aibud_pct); pct(v); av = v;
+              float v = id(g_aibud_pct); av = v;
+              if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
+              else snprintf(main_s, sizeof(main_s), "%.1f", v);
+              snprintf(suf_s, sizeof(suf_s), "%%");
               if (v >= 80.0f) warn_flag = true;
               if (v >= 100.0f) crit_flag = true;
             }

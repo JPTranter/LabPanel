@@ -15,7 +15,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 3 | AI | AI SPEND WEEK | `$1.56` | `sensor.openrouter_spend_week` | OpenRouter spend this week | — |
 | 4 | AI | AI SPEND MONTH | `$47.90` | `sensor.openrouter_spend_month` | OpenRouter spend this month | — |
 | 5 | AI | AI TOTAL USED | `93%` | `usage_total / total_credits` | Lifetime share of prepaid balance used | amber ≥ 90 % |
-| 6 | AI | AI BUDGET USED | `1%` | feed `aibudget.pct` — OpenRouter `GET /api/v1/auth/key` → `budgets[]` (workspace scope, live limit + reset interval) | % of the current OpenRouter budget used (e.g. $10/day; a changed limit or duration is picked up on the next 15 min feed) | amber ≥ 80 %, red ≥ 100 %; feed > 6 h stale |
+| 6 | AI | AI BUDGET USED | `1.2%` | feed `aibudget.pct` — OpenRouter `GET /api/v1/auth/key` → `budgets[]` (workspace scope, live limit + reset interval) | % of the current OpenRouter budget used (e.g. $10/day; a changed limit or duration is picked up on the next 15 min feed); one decimal, never a trailing `.0` (5.0 → `5%`) | amber ≥ 80 %, red ≥ 100 %; feed > 6 h stale |
 | 7 | WEATHER | OUTSIDE TEMP | `20°` | `sensor.local_temp` | Outside temperature | — |
 | 8 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
 | 9 | WEATHER | HUMIDITY | `66%` | `sensor.local_humidity` | Relative humidity | — |
@@ -43,7 +43,8 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 - AI credits / spend today / hour / week / month / total used / budget %: each value is saved to
   flash when HA pushes it and shown after a reboot until a fresh state arrives (never `$0.00`
   or `--` in between).
-- Displayed integers: `pct()` rounds to whole percent, so 0.7 % reads `1%`.
+- Percent values are whole numbers except AI BUDGET USED, which shows one decimal (1.2 %) and
+  drops the decimal when it is exactly whole (5 %).
 
 ## Art cache (SD card)
 
@@ -74,7 +75,9 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
   Easter Sunday = egg · Easter Monday = bunny · ANZAC Day = red poppy (remembrance) ·
   King's Birthday = crown · Melbourne Cup = gold trophy ("race that stops a nation") ·
   Christmas = tree · Boxing Day = gift box (the "Christmas box" of 26 Dec) · birthday = cake ·
-  anniversary = heart. Icons show on 2-line greetings above the text.
+  anniversary = heart. Every greeting shows its icon above the text: 2-line greetings use the
+  44 px face, 3-line greetings (Australia Day, King's Birthday, Melbourne Cup, birthdays) use the
+  38 px face with a tighter 38 px step so icon + 3 lines fit the 172 px panel.
 - Button: click = next page · double = page 1 · triple = refresh HA data · hold ≥ 0.6 s (any page)
   = open the **Brightness UI**: two rows, LCD (screen backlight 5–50 %) and LED (RGB status LED
   level 0–50 %). In the UI: click toggles the selected row · hold ramps the selected value up or
