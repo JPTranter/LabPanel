@@ -103,6 +103,8 @@ script:
                     id(g_fx_p) = root["fx"]["p"] | 0.0f;
                     id(g_fx_d) = root["fx"]["d"] | 0.0f;
                     id(g_air_pm) = root["air"]["pm25"] | 0.0f;
+                    id(g_uv_max) = root["uv"]["max"] | 0.0f;
+                    id(g_seen)[11] = millis();   // UV page freshness = feed freshness
                     id(g_aibud_pct) = root["aibudget"]["pct"] | 0.0f;
                     id(g_seen)[6] = millis();    // AI budget page freshness = feed freshness
                     id(g_seen)[13] = millis();   // pollution page freshness = feed freshness
@@ -461,6 +463,11 @@ globals:
   - id: g_air_pm
     type: float
     initial_value: "0"
+  # UV today's forecast maximum (cloud-adjusted, Open-Meteo via the feed; replaces the clear-sky
+  # BoM sensor that read 13 on an overcast day)
+  - id: g_uv_max
+    type: float
+    initial_value: "0"
   # Art cache state (SD raw). g_art_name is the .rgb shown on the art page; g_art_prev avoids
   # showing the same random picture twice; g_art_visit alternates new / random.
   - id: g_art_name
@@ -743,7 +750,7 @@ display:
         bool three = occ.nlines >= 3;
         int step = three ? 38 : 56;
         float gshift = three ? 20.0f : 24.0f;
-        labpanel_icons::occasion_icon(it, occ.occ, accent, 160, three ? 24 : 30);
+        labpanel_icons::occasion_icon(it, occ.occ, accent, 163, three ? 24 : 30);   // x = text centre (content area 6..320)
         for (int i = 0; i < occ.nlines; i++) {
           float cy = 86.0f + gshift + ((float) i - (float) (occ.nlines - 1) / 2.0f) * (float) step;
           it.printf(163, (int) lroundf(cy), three ? id(f_msg3) : id(f_msg), accent, TextAlign::CENTER, "%s", occ.line[i]);
@@ -906,8 +913,12 @@ display:
           case 10: label = "DEW POINT";
             if (id(s_dew).has_state()) deg1(id(s_dew).state); break;
           case 11: label = "UV MAX TODAY";
-            if (id(s_uv).has_state()) {
-              float v = id(s_uv).state; plain(v);
+            // cloud-adjusted forecast peak from the feed (Open-Meteo); the HA BoM sensor forecasts
+            // clear-sky UV (13 on a 95 %-cloud day) so it is no longer used here
+            if (id(g_uv_max) > 0.0f) {
+              float v = id(g_uv_max);
+              if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
+              else snprintf(main_s, sizeof(main_s), "%.1f", v);
               if (v >= 8.0f) warn_flag = true;
               if (v >= 11.0f) crit_flag = true;
             }
@@ -1009,7 +1020,8 @@ display:
           else if (p == 5) lim = 43200000UL;             // total used: 12 h
           else if (p == 6) lim = 21600000UL;             // AI budget used (feed): 6 h
           else if (p <= 10) lim = 7200000UL;             // temp / feels / humidity / dew point: 2 h
-          else if (p <= 12) lim = 86400000UL;            // UV / rain forecast: 24 h
+          else if (p == 11) lim = 21600000UL;            // UV max today (feed): 6 h
+          else if (p == 12) lim = 86400000UL;            // rain forecast: 24 h
           else if (p == 13) lim = 21600000UL;            // air PM2.5 (feed): 6 h
           else if (p == 14) lim = 604800000UL;           // NAS disk used: 7 days
           else if (p == 15) lim = 7200000UL;             // NAS temp: 2 h
@@ -1367,7 +1379,7 @@ interval:
 
           bool crit = false;
           if (id(s_credits).has_state() && id(s_credits).state < 10.0f) crit = true;
-          if (id(s_uv).has_state() && id(s_uv).state >= 11.0f) crit = true;
+          if (id(g_uv_max) >= 11.0f) crit = true;
           if (id(s_nas).has_state() && id(s_nas).state >= 92.0f) crit = true;
           if (id(s_pvemem).has_state() && id(s_pvemem).state >= 92.0f) crit = true;
           if (id(s_pvetemp).has_state() && id(s_pvetemp).state >= 80.0f) crit = true;
@@ -1601,13 +1613,6 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[10] = millis();
-  - platform: homeassistant
-    id: s_uv
-    entity_id: sensor.ha_weather_local_uv_max_index_0
-    on_value:
-      then:
-        - lambda: |-
-            id(g_seen)[11] = millis();
   - platform: homeassistant
     id: s_rain
     entity_id: sensor.ha_weather_local_rain_chance_0

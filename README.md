@@ -42,7 +42,7 @@ Special days insert the greeting at page 1, making 31 pages.
 teal **AI** (7 pages) · sky-blue **WEATHER** (7) · amber **HOMELAB** (6) · violet **MARKETS** (5).
 
 Example metric pages: `AI CREDITS LEFT $34.32` · `AI BUDGET USED 1.2%` · `OUTSIDE TEMP 20°` ·
-`UV MAX TODAY 13` · `AIR PM2.5 10` (unit drawn as a stacked fraction `mcg` over `m³`) ·
+`UV MAX TODAY 6.5` · `AIR PM2.5 10` (unit drawn as a stacked fraction `mcg` over `m³`) ·
 `HOMELAB MEM 78%` · `UPS BATT 99%` · `AUD TO USD 0.6517` · `GOLD $3637` · `BITCOIN 49766`.
 Metals (gold/silver/platinum) and most metric pages have a small pixel-art icon in front of the
 label text on the top line (generated with Nano Banana 3). Full list in `docs/METRICS.md`.

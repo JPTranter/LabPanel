@@ -20,7 +20,7 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 8 | WEATHER | FEELS LIKE | `12.8°` | `sensor.local_temp_feels_like` | Apparent temperature | — |
 | 9 | WEATHER | HUMIDITY | `66%` | `sensor.local_humidity` | Relative humidity | — |
 | 10 | WEATHER | DEW POINT | `12.5°` | `sensor.local_dew_point` | Dew point (°C) | — |
-| 11 | WEATHER | UV MAX TODAY | `13` | `sensor.ha_weather_local_uv_max_index_0` | Today's forecast PEAK UV index from BoM (issue time updates hourly, e.g. 11:46; category & protection window in `uv_category_0`/`uv_forecast_0`). Not the current UV now | amber ≥ 8, red ≥ 11 |
+| 11 | WEATHER | UV MAX TODAY | `6.5` | feed `uv.max` (Open-Meteo daily `uv_index_max`, cloud-adjusted, local) | Today's forecast PEAK UV index. Replaces the HA BoM sensor (`uv_max_index_0`), whose forecast is clear-sky based and read 13 on a 95 %-cloud day | amber ≥ 8, red ≥ 11; feed > 6 h stale |
 | 12 | WEATHER | RAIN CHANCE | `69%` | `sensor.ha_weather_local_rain_chance_0` | Forecast chance of rain today | — |
 | 13 | WEATHER | AIR PM2.5 | `10` + stacked fraction `mcg/m³` | feed `air.pm25` (Open-Meteo air-quality API, local) | Fine-particle (PM2.5) concentration, microgram per cubic metre. No grass/tree pollen for Australia (CAMS pollen is Europe-only). Unit drawn as a two-line fraction (mcg over a bar over m³) beside the value; the font has no µ glyph so mcg = µg | amber ≥ 25, red ≥ 55 (WHO/EPA breakpoints); feed > 6 h stale |
 | 14 | HOMELAB | NAS DISK USED | `62%` | `sensor.nas_volume_1_volume_used` | nas main volume used | amber ≥ 85 %, red ≥ 92 % |
@@ -92,7 +92,7 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
   the top-right (markets show amber `!` because the trend % shares the corner); shown daytime
   06:00–23:00 only, when a page has not heard from its sensor within the sensor's own cadence:
   AI spend/credits 6 h · AI total used 12 h · AI budget 6 h · temp/feels/humidity/dew 2 h ·
-  UV/rain 24 h · air PM2.5 6 h · NAS disk 7 d · NAS temp 2 h · HomeLab mem 30 min · HomeLab CPU temp
+  UV 6 h · rain 24 h · air PM2.5 6 h · NAS disk 7 d · NAS temp 2 h · HomeLab mem 30 min · HomeLab CPU temp
   2 h · UPS 24 h · markets/FX feed > 2 h. SD used, clock, sunrise, sunset never stale.
   (Each `on_value` stamps `g_seen[metric index]` — keep those indices in step with the metric
   numbering; a mismatch makes a page permanently stale.)

@@ -77,6 +77,17 @@ def ai_budget():
             "scope": pick.get("scope")}
 
 
+def uv():
+    """Cloud-adjusted UV for local from Open-Meteo: today's forecast maximum and current value.
+    (BoM's UV forecast is clear-sky based and read 13 on a 95 %-cloud day; the model says ~6.)"""
+    d = get_json("https://api.open-meteo.com/v1/forecast?latitude=-37.93&longitude=145.23"
+                 "&daily=uv_index_max&current=uv_index&timezone=Australia%2FSydney&forecast_days=1")
+    daily = (d.get("daily") or {}).get("uv_index_max") or [None]
+    cur = (d.get("current") or {}).get("uv_index")
+    return {"max": round(float(daily[0]), 1) if daily[0] is not None else None,
+            "now": round(float(cur), 1) if cur is not None else None}
+
+
 def air():
     """Air pollution near local from Open-Meteo (free): PM2.5, PM10, European AQI.
     Grass/tree pollen are NOT available for Australia (CAMS pollen is Europe only - returns null)."""
@@ -130,6 +141,10 @@ def main():
         feed["air"] = air()
     except Exception as e:
         print("air fetch failed:", e)
+    try:
+        feed["uv"] = uv()
+    except Exception as e:
+        print("uv fetch failed:", e)
     try:
         b = ai_budget()
         if b:
