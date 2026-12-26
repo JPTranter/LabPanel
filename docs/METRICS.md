@@ -56,8 +56,12 @@ hop-hop-pause · ANZAC = solemn deep poppy-red breathe · King's Birthday = purp
 Melbourne Cup = gold shimmer with turf-green flash · Christmas = red/green tinsel alternation ·
 Boxing Day = red glow with gold sparkle · birthdays = candle flicker · anniversary = pink pulse.
 
-Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %, LED 0–50 %);
-the LED default is 10 %.
+While the Brightness UI is open the LED ignores the night window and the page scene and always
+runs a rainbow breathing cycle at the LED level, so the LED value change is visible even when
+editing LCD. Scene brightness envelopes run 35–100 % of the set LED level; the LED default is
+20 % (raise it in the Brightness UI — max 50 %).
+
+Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %, LED 0–50 %).
 
 ## Values that survive a reboot
 

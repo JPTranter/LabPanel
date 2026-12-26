@@ -387,7 +387,7 @@ number:
     max_value: 50
     step: 1
     optimistic: true
-    initial_value: 10
+    initial_value: 20
     restore_value: true
 
 globals:
@@ -1278,8 +1278,29 @@ interval:
           int occ_today = OCC_NONE;
           if (t.is_valid()) occ_today = occasion_for(t.year, t.month, t.day_of_month).occ;
 
-          if (hour >= 22 || hour < 7) {
+          if ((hour >= 22 || hour < 7) && id(g_ui_mode) == 0) {
             id(rgb_led).turn_off().perform();
+            return;
+          }
+
+          // Brightness UI: the LED always runs a rainbow breathing cycle, whatever row is being
+          // edited and even at night, so the LED level change is visible while it is adjusted.
+          if (id(g_ui_mode) == 1) {
+            float hue = fmodf(ph * 0.28f, 1.0f);
+            float seg = hue * 6.0f;
+            int si = (int) seg;
+            float f = seg - si, q = 1.0f - f;
+            switch (si % 6) {
+              case 0: r = 1; g = f; break;
+              case 1: r = q; g = 1; break;
+              case 2: g = 1; b = f; break;
+              case 3: g = q; b = 1; break;
+              case 4: r = f; b = 1; break;
+              default: r = 1; b = q; break;
+            }
+            float breath = 0.30f + 0.70f * (0.5f + 0.5f * sinf(ph * 2.4f));
+            r *= breath; g *= breath; b *= breath;
+            id(rgb_led).turn_on().set_rgb(r * lvl, g * lvl, b * lvl).set_brightness(1.0f).perform();
             return;
           }
 
@@ -1385,23 +1406,23 @@ interval:
             int m2 = pg2 - (4 + off2);
             if (pg2 == 0) {
               // clock: slow candle-white breath (1 breath / 4 s)
-              float p = 0.55f + 0.30f * sinf(ph * 1.57f);
-              r = g = b = 0.92f * p;
+              float p = 0.40f + 0.60f * (0.5f + 0.5f * sinf(ph * 1.57f));
+              r = g = b = 0.95f * p;
             } else if (pg2 == 1 + off2) {
               // sunrise: warm glow swelling up and down
-              float p = 0.35f + 0.45f * (0.5f + 0.5f * sinf(ph * 0.8f - 1.57f));
-              r = 1.0f * p + 0.15f; g = 0.55f * p; b = 0.12f * p;
+              float p = 0.35f + 0.65f * (0.5f + 0.5f * sinf(ph * 0.8f - 1.57f));
+              r = 1.0f * p; g = 0.55f * p; b = 0.12f * p;
             } else if (pg2 == 2 + off2) {
               // sunset: ember glow slowly fading
-              float p = 0.30f + 0.35f * (0.5f + 0.5f * sinf(ph * 0.6f + 1.57f));
+              float p = 0.30f + 0.70f * (0.5f + 0.5f * sinf(ph * 0.6f + 1.57f));
               r = 1.0f * p; g = 0.28f * p; b = 0.05f * p;
             } else if (pg2 == 3 + off2) {
               // weather page: drifting sky-blue wave
-              float p = 0.50f + 0.35f * sinf(ph * 1.0f);
+              float p = 0.35f + 0.65f * (0.5f + 0.5f * sinf(ph * 1.0f));
               r = 0.20f * p; g = 0.65f * p; b = 1.0f * p;
             } else if (m2 >= 25) {
               // art page: glow in the average colour of the picture on show
-              float p = 0.55f + 0.30f * sinf(ph * 0.7f);
+              float p = 0.40f + 0.60f * (0.5f + 0.5f * sinf(ph * 0.7f));
               r = (id(g_art_cr) / 255.0f) * p; g = (id(g_art_cg) / 255.0f) * p; b = (id(g_art_cb) / 255.0f) * p;
             } else if (m2 < 7) {
               // AI: teal breathing; on the BUDGET page the breath speeds up with budget use
@@ -1411,17 +1432,17 @@ interval:
                 float u = fminf(1.0f, fmaxf(0.0f, id(g_aibud_pct) / 100.0f));
                 period = 6.0f - 4.5f * u;
               }
-              float p = 0.45f + 0.40f * sinf(ph * 6.2831853f / period);
+              float p = 0.35f + 0.65f * (0.5f + 0.5f * sinf(ph * 6.2831853f / period));
               r = 0.176f * p; g = 0.831f * p; b = 0.749f * p;
             } else if (m2 < 14) {
               // weather metrics: slow blue drift, phase offset per page
-              float p = 0.45f + 0.35f * sinf(ph * 0.9f + (float) m2);
+              float p = 0.35f + 0.60f * (0.5f + 0.5f * sinf(ph * 0.9f + (float) m2));
               r = 0.22f * p; g = 0.74f * p; b = 0.97f * p;
             } else if (m2 < 20) {
               // HomeLab: amber double-beat heartbeat (lub-dub, 1.2 s); the EcoFlow page takes
               // the charge colour instead (green healthy / amber low / red critical)
               float beat = fmodf(ph, 1.2f);
-              float p = (beat < 0.12f) ? 1.0f : ((beat > 0.28f && beat < 0.40f) ? 0.75f : 0.16f);
+              float p = (beat < 0.12f) ? 1.0f : ((beat > 0.28f && beat < 0.40f) ? 0.80f : 0.22f);
               if (m2 == 18 && id(s_eco).has_state()) {
                 float v = id(s_eco).state;
                 if (v < 15.0f) { r = 1.0f * p; }
@@ -1433,7 +1454,7 @@ interval:
             } else {
               // markets: violet base tinted by the page's daily trend — green shimmer when up,
               // red when down, steady violet when flat
-              float p = 0.42f + 0.26f * sinf(ph * 1.3f);
+              float p = 0.35f + 0.60f * (0.5f + 0.5f * sinf(ph * 1.3f));
               float d = m2 == 20 ? id(g_fx_d) : (m2 == 21 ? id(g_gold_d) : (m2 == 22 ? id(g_silver_d) : (m2 == 23 ? id(g_plat_d) : id(g_btc_d))));
               if (d > 0.05f) { r = 0.35f * p * (0.5f + 0.5f * sinf(ph * 3.0f)); g = 0.95f * p; b = 0.50f * p; }
               else if (d < -0.05f) { r = 0.98f * p; g = 0.25f * p; b = 0.28f * p; }
