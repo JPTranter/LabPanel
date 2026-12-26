@@ -23,14 +23,15 @@
 #       RST : small solid tab with a 1.8 mm pinhole for a bent paper clip, on the nub axis
 #   - WS2812 LED: on the PCB back edge; shines out the SIDE through a 3.2 mm hole in the body
 #     right wall ~9.2 mm from the USB end, visible in the seam between back and bezel skirts
-#   - the board already carries four brass standoffs (3.0 mm assumed) on its back; the back
-#     cover has four counterbored M2 screw holes on the standoff pattern instead of internal bosses
+#   - the board already carries four brass standoffs (3.0 mm assumed) at its four corners
+#     (2.4 mm inset from both edges, per the photos); the back cover has four counterbored M2
+#     screw holes on that pattern instead of internal bosses
 #   - USB-C mouth through the bottom end wall; FPC slot in the top wall
 #
 # ASSUMPTIONS from the Waveshare drawing, LCD datasheet and the owner's photos:
 #   PCB 20.32 x 32.00 mm, PCB 1.2 mm thick, brass standoffs + back-side parts up to 3.0 mm
 #   LCD module 19.39 x 36.28 x 1.46 mm, active area 17.39 x 32.35 mm
-#   M2 holes 13.28 mm apart across, 20.32 mm along, 2.40 mm from the USB end
+#   brass standoffs sit at the four corners, 2.4 mm inset from both adjacent edges
 #   Check standoff height and the two button centres with calipers before a long print.
 units("mm")
 
@@ -97,10 +98,11 @@ body = body | cut(box(0.7, 0.6, 1.5, at = [-12.25, btn_y + 2.2, btn_z + 0.15]))
 # RST (right side): solid tab with a 1.8 mm pinhole on the nub axis
 body = body | add(box(0.9, 3.4, 2.6, at = [bw / 2 + 0.45, btn_y, btn_z]))
 body = body | cut(cyl(0.9, 3.0, at = [bw / 2 + 0.3, btn_y, btn_z], rot = [0, 90, 0]))
-# the board keeps its four brass standoffs (3.0 mm); no printed bosses needed in the frame
-hx = hole_dx / 2
-hy0 = -(pcb_l / 2) + hole_in
-hy1 = hy0 + hole_dy
+# the board keeps its four brass standoffs (3.0 mm); per the back photos they sit at the four
+# rounded corners, inset 2.4 mm from BOTH adjacent edges (not the 13.28 x 20.32 LCD-hole pattern)
+hx = pcb_w / 2 - 2.4
+hy0 = -(pcb_l / 2) + 2.4
+hy1 = (pcb_l / 2) - 2.4
 # snap grooves on the outer wall (bezel and back snap beads seat here)
 body = body | cut(plan_at(bw + 2.0, bl + 2.0, rc - cover_w - gap + 1.0, 6.8, 7.35)
                   | cut(plan_at(bw - 0.5, bl - 0.5, rc - cover_w - gap - 0.25, 6.7, 7.45)))
@@ -143,7 +145,7 @@ back = back | cut(cyl(1.15, 4.0, at = [[hx, hy0, 1.0], [-hx, hy0, 1.0], [hx, hy1
 back = back | cut(cyl(1.9, 1.2, at = [[hx, hy0, 0.4], [-hx, hy0, 0.4], [hx, hy1, 0.4], [-hx, hy1, 0.4]]))
 # two shallow recessed pockets for 3M removable tape strips, clear of the screw counterbores
 back = back | cut([extrude2d(rect2d(30.0, 8.5, r = 1.5, segs = 6), -0.1, 0.5, plane = "xy") | move(0, ty, 0)
-                   for ty in [-3.5, 14.6]])
+                   for ty in [-4.8, 4.8]])
 # snap bead on the back inner wall
 back = back | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 2.65, 3.05)
                   | cut(plan_at(bw - 0.35, bl - 0.35, rc - cover_w - gap - 0.1, 2.55, 3.15)))

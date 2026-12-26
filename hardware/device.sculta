@@ -22,9 +22,9 @@ z_pcb1 = 5.6
 z_lcd0 = 5.9
 z_lcd1 = 7.36
 
-hx  = hole_dx / 2
-hy0 = -(pcb_l / 2) + hole_in
-hy1 = hy0 + hole_dy
+hx  = pcb_w / 2 - 2.4
+hy0 = -(pcb_l / 2) + 2.4
+hy1 = (pcb_l / 2) - 2.4
 
 # --- PCB ---
 dev_pcb = box(pcb_w, pcb_l, pcb_t, at = [0, 0, (z_pcb0 + z_pcb1) / 2])
