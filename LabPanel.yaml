@@ -1044,14 +1044,26 @@ display:
         } else {
 
         it.filled_rectangle(0, 0, 6, 172, accent);
-        // Gold / silver / platinum pages carry their NB3 metal sprite beside the label
+        // Icon in FRONT of the label at the top, vertically centred on the label text: metals use
+        // their label-side sprite, other metric pages their NB3 sprite. Labels that would run
+        // into the trend text (markets) or the '!' switch to the 24 px face.
         bool metal_pg = (jp >= 4 && (p == 21 || p == 22 || p == 23));
-        if (metal_pg)
-          labpanel_icons::metal_icon(it, p - 21, 12, 4);
-        // PLATINUM is long: use the 24 px label face so it clears the trend text on the right
-        const auto &label_font = (metal_pg && p == 23) ? id(f_lbl2) : id(f_label);
-        it.printf(metal_pg ? 56 : 16, (metal_pg && p == 23) ? 12 : 8, label_font, label_col,
-                  TextAlign::TOP_LEFT, "%s", label);
+        bool page_ic = (jp >= 4 && lp_page_icon(p) != nullptr);
+        bool has_icon = metal_pg || page_ic;
+        int lbx, lby, lbw, lbh;
+        it.get_text_bounds(0, 0, label, id(f_label), TextAlign::TOP_LEFT, &lbx, &lby, &lbw, &lbh);
+        int lx = has_icon ? 52 : 16;
+        int max_right = (jp >= 4 && p >= 20) ? 194 : 294;   // keep clear of trend text / '!'
+        bool small_l = (lx + lbw > max_right);
+        if (has_icon) {
+          int iy = small_l ? 3 : 2;    // 36 px icon centre on the label ink centre (~20 px)
+          if (metal_pg)
+            labpanel_icons::metal_icon(it, p - 21, 10, iy);
+          else
+            labpanel_icons::page_icon(it, p, 10, iy);
+        }
+        const auto &label_font = small_l ? id(f_lbl2) : id(f_label);
+        it.printf(lx, small_l ? 12 : 8, label_font, label_col, TextAlign::TOP_LEFT, "%s", label);
         if (stale) it.printf(310, 8, id(f_label), c_warn, TextAlign::TOP_RIGHT, "!");
 
         // Both parts are drawn on a shared BASELINE so "$34" + ".91" and "7" + "%" sit on one line.
@@ -1121,10 +1133,6 @@ display:
           if (fillw > 0)
             it.filled_rectangle(16, 153, fillw, 5, fillc);
         }
-
-        // NB3 pixel-art corner icon for most metric pages (bottom-right, above the dwell bar)
-        if (jp >= 4)
-          labpanel_icons::page_icon(it, p, 276, 116);
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review).
         // AUD->USD (page 20) carries the same trend-vs-previous-day arrow as the metals and BTC.

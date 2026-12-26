@@ -44,8 +44,8 @@ teal **AI** (7 pages) · sky-blue **WEATHER** (7) · amber **HOMELAB** (6) · vi
 Example metric pages: `AI CREDITS LEFT $34.32` · `AI BUDGET USED 1.2%` · `OUTSIDE TEMP 20°` ·
 `UV MAX TODAY 13` · `AIR PM2.5 10` (unit drawn as a stacked fraction `mcg` over `m³`) ·
 `HOMELAB MEM 78%` · `ECOFLOW BATT 99%` · `AUD TO USD 0.6517` · `GOLD $3637` · `BITCOIN 49766`.
-Metals (gold/silver/platinum) and many metric pages have a small pixel-art icon in the corner
-(generated with Nano Banana 3). Full list in `docs/METRICS.md`.
+Metals (gold/silver/platinum) and most metric pages have a small pixel-art icon in front of the
+label text on the top line (generated with Nano Banana 3). Full list in `docs/METRICS.md`.
 
 **How to read a page**
 
@@ -184,7 +184,7 @@ lost → page scene.
 - Weather type, sunrise and sunset use vector primitives drawn in `icons.h`.
 - Greeting icons and metric corner icons are **Nano Banana 3 pixel-art sprites** stored as
   RGB565 arrays: `icons_pixel.h` (14 occasions, 44×44), `icons_metal.h` (gold/silver/platinum,
-  36×36), `icons_page.h` (metric pages, 36×36). Regenerate with
+  36×36), `icons_page.h` (metric page labels, 36×36). Regenerate with
   `python tools/gen_occasion_icons.py`, `tools/gen_metal_icons.py`, `tools/gen_page_icons.py`
   (`--force` all, `--only <key>` one). Sprites are tracked in `tools/occ_icons/`,
   `tools/metal_icons/`, `tools/page_icons/`; the 1K sources stay local and gitignored.

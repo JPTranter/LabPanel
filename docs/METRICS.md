@@ -96,7 +96,9 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
   18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise
   (7, 8, 10, 11, 13, 15, 17, 24) · ticker (20–23) · alarm pulse.
-- Metric corner icons (most metric pages, 36×36 bottom-right above the dwell bar; NB3 sprites
+- Metric icons (most metric pages, 36×36 placed in front of the label text at the top-left,
+  vertically centred on the label; long labels switch to the 24 px face to clear the trend
+  text / `!`; NB3 sprites
   in `icons_page.h`, `tools/gen_page_icons.py`, sprites in `tools/page_icons/`): credits = coin
   stack · day = desk calendar · hour = stopwatch · week = calendar week · month = calendar with
   circled day · total used = battery gauge · budget = speedometer · temp = thermometer + sun ·
