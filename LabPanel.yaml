@@ -1468,7 +1468,7 @@ interval:
             }
             float breath = 0.30f + 0.70f * (0.5f + 0.5f * sinf(ph * 2.4f));
             r *= breath; g *= breath; b *= breath;
-            id(rgb_led).turn_on().set_rgb(r * lvl, g * lvl, b * lvl).set_brightness(1.0f).perform();
+            id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(lvl).perform();
             return;
           }
 
@@ -1551,7 +1551,8 @@ interval:
             lvl = 0.30f;
           } else {
             // ── Creative ambient LED scenes: each page has its own behaviour, not just a colour.
-            //    Every scene multiplies by the user's LED level (lvl).
+            //    Scenes run at full 0..1 colour range; the LED level is applied as the light's
+            //    overall brightness (set_brightness), not as a per-channel cap on the animation.
             int off2 = 0;
             auto t2 = id(ha_time).now();
             if (t2.is_valid() && occasion_for(t2.year, t2.month, t2.day_of_month).nlines > 0) off2 = 1;
@@ -1568,13 +1569,33 @@ interval:
               float p = 0.45f + 0.45f * (0.5f + 0.5f * sinf(ph * 1.5f));
               r = 1.0f * p; g = 0.72f * p; b = 0.22f * p;
             } else if (pg2 == 1 + off2) {
-              // sunrise: warm glow swelling up and down
-              float p = 0.35f + 0.65f * (0.5f + 0.5f * sinf(ph * 0.8f - 1.57f));
-              r = 1.0f * p; g = 0.55f * p; b = 0.12f * p;
+              // sunrise: 18 s cycle - deep blue pre-dawn, warming through red, settling on orange
+              float c = fmodf(ph, 18.0f) / 18.0f;
+              if (c < 0.15f) {
+                float k = c / 0.15f;
+                r = 0.05f + 0.05f * k; g = 0.08f + 0.05f * k; b = 0.25f - 0.05f * k;
+              } else if (c < 0.55f) {
+                float k = (c - 0.15f) / 0.40f;
+                r = 0.10f + 0.85f * k; g = 0.13f + 0.32f * k; b = 0.20f - 0.12f * k;
+              } else {
+                // settled orange with a gentle breath, to the end of the cycle
+                float br = 0.90f + 0.10f * sinf(ph * 0.9f);
+                r = 0.95f * br; g = 0.42f * br; b = 0.06f * br;
+              }
             } else if (pg2 == 2 + off2) {
-              // sunset: ember glow slowly fading
-              float p = 0.30f + 0.70f * (0.5f + 0.5f * sinf(ph * 0.6f + 1.57f));
-              r = 1.0f * p; g = 0.28f * p; b = 0.05f * p;
+              // sunset: 18 s cycle - bright ember orange, cooling through rose to dark purple
+              float c = fmodf(ph, 18.0f) / 18.0f;
+              if (c < 0.40f) {
+                float k = c / 0.40f;
+                r = 1.0f - 0.25f * k; g = 0.50f - 0.35f * k; b = 0.12f + 0.13f * k;
+              } else if (c < 0.75f) {
+                float k = (c - 0.40f) / 0.35f;
+                r = 0.75f - 0.50f * k; g = 0.15f - 0.06f * k; b = 0.25f + 0.10f * k;
+              } else {
+                // settled dark purple with a slow dim breath, to the end of the cycle
+                float br = 0.80f + 0.10f * sinf(ph * 0.7f);
+                r = 0.25f * br; g = 0.08f * br; b = 0.36f * br;
+              }
             } else if (pg2 == 3 + off2) {
               // weather page: drifting sky-blue wave
               float p = 0.35f + 0.65f * (0.5f + 0.5f * sinf(ph * 1.0f));
@@ -1624,7 +1645,7 @@ interval:
               r = 0.70f * p; g = 0.78f * p; b = 0.90f * p;
             }
           }
-          id(rgb_led).turn_on().set_rgb(r * lvl, g * lvl, b * lvl).set_brightness(1.0f).perform();
+          id(rgb_led).turn_on().set_rgb(r, g, b).set_brightness(lvl).perform();
 
 # ── Data: Home Assistant sensors (pushed over the native API) ────────────────
 sensor:
