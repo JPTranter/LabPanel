@@ -99,7 +99,7 @@ body = body | cut(plan_at(bw + 2.0, bl + 2.0, rcb + 1.0, z_skirt_f0 + 0.35, z_sk
 # --- LED side aperture (WS2812 on PCB back at the right side) ---
 led_y = -(pcb_l / 2) + 10.5
 led_z = z_pcb0 - 0.4
-body = body | cut(cyl(1.5, 3.0, at = [bw / 2, led_y, led_z], rot = [0, 90, 0]))
+body = body | cut(cyl(1.5, 5.0, at = [bw / 2 + 1.0, led_y, led_z], rot = [0, 90, 0]))
 
 # ============================ BEZEL ============================
 # curved crown: top arc (peak 9.55, sag 0.35), underside = top - 0.8 (2 perimeters everywhere)
@@ -113,6 +113,7 @@ _skirt = _skirt | cut(box(W + 4, 6.2, 4.0, at = [0, btn_y, btn_z]))          # w
 bezel = _crown | add(_skirt)
 bezel = bezel | cut(plan_at(win_w, win_l, 1.2, 7.2, 10.5))                   # LCD window through the crown
 bezel = bezel | cut(box(15.0, 4.0, 4.4, at = [0, -L / 2 + 1.0, 3.6]))        # USB mouth in the skirt
+bezel = bezel | cut(cyl(1.5, 5.0, at = [W / 2 - 1.0, led_y, led_z], rot = [0, 90, 0]))  # LED bore, clean through the skirt
 # snap bead on the bezel inner wall
 bezel = bezel | add(plan_at(W - 2 * t_wall + 0.3, L - 2 * t_wall + 0.3, rc - t_wall + 0.15, z_skirt_f0 + 0.45, z_skirt_f0 + 0.85)
                     | cut(plan_at(bw - 0.1, bl - 0.1, rcb - 0.05, z_skirt_f0 + 0.35, z_skirt_f0 + 0.95)))
@@ -123,6 +124,7 @@ _back_skirt = plan_at(W, L, rc, z_skirt_b0, z_skirt_b1) | cut(plan_at(W - 2 * t_
 _back_skirt = _back_skirt | cut(box(W + 4, 6.2, 4.0, at = [0, btn_y, btn_z])) # window for the button pods
 back = back | add(_back_skirt)
 back = back | cut(box(15.0, 4.0, 4.4, at = [0, -L / 2 + 1.0, 3.6]))          # USB mouth in the skirt
+back = back | cut(cyl(1.5, 5.0, at = [W / 2 - 1.0, led_y, led_z], rot = [0, 90, 0]))    # LED bore, clean through the skirt
 # four M2 clearance holes on the brass-standoff pattern (far pair 13.28, USB pair 16.2)
 hx  = 6.64
 hx2 = 8.10
