@@ -1,0 +1,82 @@
+# LabPanel device model (Waveshare ESP32-C6-LCD-1.47) in the enclosure's coordinate frame.
+# Units mm, Z up, front (LCD) toward +Z. Simplified but dimensionally true to the photos/datasheet.
+# Not included: the two solder pin headers on the PCB back (removed for the slim case — if kept
+# they add ~7 mm behind the PCB and the shell would need to be ~16 mm deep).
+units("mm")
+
+pcb_w  = 20.32
+pcb_l  = 32.00
+pcb_t  = 1.2
+lcd_w  = 19.39
+lcd_l  = 36.28
+lcd_t  = 1.46
+aa_w   = 17.39
+aa_l   = 32.35
+hole_dx = 13.28
+hole_dy = 20.32
+hole_in = 2.40
+
+# stack (matches enclosure.sculta): back plate outer z=0, inner z=1.4; standoffs 1.4..4.4
+z_pcb0 = 4.4
+z_pcb1 = 5.6
+z_lcd0 = 5.9
+z_lcd1 = 7.36
+
+hx  = hole_dx / 2
+hy0 = -(pcb_l / 2) + hole_in
+hy1 = hy0 + hole_dy
+
+# --- PCB ---
+dev_pcb = box(pcb_w, pcb_l, pcb_t, at = [0, 0, (z_pcb0 + z_pcb1) / 2])
+  | mat("pcb", color = (0.03, 0.22, 0.10), roughness = 0.6)
+
+# --- LCD module (glass + driver, overhangs the PCB at both ends) ---
+dev_lcd = box(lcd_w, lcd_l, lcd_t, at = [0, 0, (z_lcd0 + z_lcd1) / 2])
+  | mat("lcd_glass", color = (0.03, 0.035, 0.05), roughness = 0.15, metallic = 0.1)
+# active area (the lit 320x172 screen face)
+dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
+  | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
+
+# --- four brass standoffs (M2) between back plate inner face and the PCB ---
+dev_standoffs = cyl(1.85, z_pcb0 - 1.4, at = [[hx, hy0, (1.4 + z_pcb0) / 2], [-hx, hy0, (1.4 + z_pcb0) / 2],
+                                              [hx, hy1, (1.4 + z_pcb0) / 2], [-hx, hy1, (1.4 + z_pcb0) / 2]])
+  | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
+# M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
+dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in
+                  [[hx, hy0], [-hx, hy0], [hx, hy1], [-hx, hy1]]])
+  | add([cyl(1.65, 0.7, at = [sx, sy, 0.45]) for (sx, sy) in [[hx, hy0], [-hx, hy0], [hx, hy1], [-hx, hy1]]])
+  | mat("steel", color = (0.62, 0.64, 0.68), metallic = 0.9, roughness = 0.3)
+
+# --- USB-C receptacle, centred on the USB short edge (y = -16) ---
+dev_usb = box(9.0, 5.2, 3.2, at = [0, -(pcb_l / 2) + 1.6, 4.2])
+  | mat("usb", color = (0.55, 0.57, 0.60), metallic = 0.9, roughness = 0.3)
+
+# --- side-actuated RST (right) and BOOT (left) buttons at the USB short edge; they protrude
+#     sideways through the end wall (BOOT behind the flexible membrane, RST behind the pinhole) ---
+btn_z = 4.6
+dev_rst  = box(4.4, 4.0, 3.2, at = [ 6.8, -(pcb_l / 2) + 0.6, btn_z])
+  | add(cyl(1.0, 1.6, at = [ 6.8, -(pcb_l / 2) - 2.0, btn_z], rot = [90, 0, 0]))
+  | mat("tactile", color = (0.85, 0.85, 0.82), roughness = 0.5)
+dev_boot = box(4.4, 4.0, 3.2, at = [-6.8, -(pcb_l / 2) + 0.6, btn_z])
+  | add(cyl(1.0, 1.6, at = [-6.8, -(pcb_l / 2) - 2.0, btn_z], rot = [90, 0, 0]))
+  | mat("tactile2", color = (0.85, 0.85, 0.82), roughness = 0.5)
+
+# --- WS2812 LED: on the PCB BACK side at the right long edge, ~9.2 mm from the USB end;
+#     it shines out sideways through the body wall between the back and bezel skirts ---
+dev_led = box(1.6, 1.6, 0.8, at = [pcb_w / 2 - 0.9, -(pcb_l / 2) + 10.5, z_pcb0 - 0.4])
+  | mat("led", color = (1.0, 0.15, 0.10), emissive = (1.0, 0.12, 0.08))
+
+# --- microSD slot + card on the PCB back side, inserted from the USB edge (simplified, clear of
+#     the standoffs and the USB-C can) ---
+dev_sd = box(8.8, 8.8, 1.3, at = [-0.2, -(pcb_l / 2) + 8.6, z_pcb0 - 0.65])
+  | mat("sd_slot", color = (0.50, 0.52, 0.55), metallic = 0.8, roughness = 0.4)
+dev_sdcard = box(8.2, 8.8, 0.9, at = [-0.2, -(pcb_l / 2) + 8.6, z_pcb0 - 0.65])
+  | mat("sd_card", color = (0.06, 0.06, 0.07), roughness = 0.5)
+
+# --- FPC ribbon from the LCD to the PCB ---
+dev_fpc = box(8.0, 0.25, 0.8, at = [0, lcd_l / 2 + 0.2, (z_pcb1 + z_lcd0) / 2])
+  | mat("fpc", color = (0.78, 0.50, 0.12), roughness = 0.5)
+
+# assemble a device group for clean exports
+device = [dev_pcb, dev_lcd, dev_screen, dev_standoffs, dev_screws, dev_usb, dev_rst, dev_boot,
+          dev_led, dev_sd, dev_sdcard, dev_fpc]
