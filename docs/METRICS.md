@@ -69,7 +69,10 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 - Animation (1.2 s eased intro, full framebuffer): roll (AI money 0–4) · fill (5, 6, 9, 12, 14, 16,
   18, 19 — bar colour = group accent, warn/crit colour, or battery green/amber/red) · rise
   (7, 8, 10, 11, 13, 15, 17, 24) · ticker (20–23) · alarm pulse.
-- Special-day icons (one per occasion, after its history): New Year = fireworks burst ·
+- Special-day icons are **Nano Banana 3 pixel-art sprites** (44×44 RGB565 in `icons_pixel.h`,
+  14 sprites; regenerate with `python tools/gen_occasion_icons.py [--force] [--only key]`; sprites
+  in `tools/occ_icons/`, 1K sources gitignored in `tools/icon_src/`), one per occasion, tied to its
+  history: New Year = fireworks burst ·
   Australia Day = Australian flag (26 Jan 1788 First Fleet, national day) · Labour Day = hard hat
   (1856 eight-hour-day movement) · Good Friday = cross · Easter Saturday = paschal candle ·
   Easter Sunday = egg · Easter Monday = bunny · ANZAC Day = red poppy (remembrance) ·

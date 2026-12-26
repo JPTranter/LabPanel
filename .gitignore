@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 feed/
 tools/_probe.json
+# full-size NB3 icon sources (1K PNGs); the 44x44 sprites in tools/occ_icons/ are tracked
+tools/icon_src/

@@ -22,6 +22,7 @@ esphome:
     - occasion.h
     - personal_dates.h
     - art_blit.h
+    - icons_pixel.h
     - icons.h
   on_boot:
     priority: 600
