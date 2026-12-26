@@ -51,14 +51,15 @@ dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in
 dev_usb = box(9.0, 5.2, 3.2, at = [0, -(pcb_l / 2) + 1.6, 4.2])
   | mat("usb", color = (0.55, 0.57, 0.60), metallic = 0.9, roughness = 0.3)
 
-# --- side-actuated RST (right) and BOOT (left) buttons at the USB short edge; they protrude
-#     sideways through the end wall (BOOT behind the flexible membrane, RST behind the pinhole) ---
-btn_z = 4.6
-dev_rst  = box(4.4, 4.0, 3.2, at = [ 6.8, -(pcb_l / 2) + 0.6, btn_z])
-  | add(cyl(1.0, 1.6, at = [ 6.8, -(pcb_l / 2) - 2.0, btn_z], rot = [90, 0, 0]))
+# --- right-angle RST (right long edge) and BOOT (left long edge) tactile switches on the PCB
+#     back, ~7.3 mm from the USB end; their black nubs point 180 deg apart OUT THE TWO SIDES ---
+btn_y = -(pcb_l / 2) + 7.3
+btn_z = 3.65
+dev_rst  = box(3.2, 4.6, 1.5, at = [  pcb_w / 2 - 1.6, btn_y, btn_z])
+  | add(box(1.6, 2.2, 1.2, at = [ pcb_w / 2 + 0.8, btn_y, btn_z]))
   | mat("tactile", color = (0.85, 0.85, 0.82), roughness = 0.5)
-dev_boot = box(4.4, 4.0, 3.2, at = [-6.8, -(pcb_l / 2) + 0.6, btn_z])
-  | add(cyl(1.0, 1.6, at = [-6.8, -(pcb_l / 2) - 2.0, btn_z], rot = [90, 0, 0]))
+dev_boot = box(3.2, 4.6, 1.5, at = [-(pcb_w / 2) + 1.6, btn_y, btn_z])
+  | add(box(1.6, 2.2, 1.2, at = [-(pcb_w / 2) - 0.8, btn_y, btn_z]))
   | mat("tactile2", color = (0.85, 0.85, 0.82), roughness = 0.5)
 
 # --- WS2812 LED: on the PCB BACK side at the right long edge, ~9.2 mm from the USB end;

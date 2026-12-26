@@ -12,15 +12,15 @@
 #   - LED: the WS2812 shines out the SIDE. A round 3.4 mm aperture through the right side wall
 #     (body + bezel skirt, coaxial) at the top-right corner lets the light out sideways as a
 #     flared dot; there is no opening in the front face and no square cut-out
-#   - measured from the owner's photos (2026-12-26) and confirmed by the owner: USB-C is centred
-#     on the lower short edge; the two side-actuated buttons flank it on the SAME short edge
-#     (BOOT = mode button, left; RST = reset, right) and protrude from the SIDE of the unit.
-#     They are NOT reachable from the back.
-#   - BOOT button: outside pocket in the exposed body END wall leaves a 0.4 mm flexible membrane
-#     with an inner actuator nub (press the plastic, not a rigid cap)
-#   - RESET: 1.8 mm pinhole through the same end wall over RST for a bent paper clip
-#   - covers are cut back at the USB end so the body end wall (with USB-C mouth, BOOT flexure
-#     and RST pinhole) is exposed
+#   - from the photos: the two right-angle tactile switches sit on the PCB BACK at the two LONG
+#     edges, ~7.3 mm from the USB end, with their black nubs pointing 180 degrees apart OUT THE
+#     TWO SIDES (BOOT = mode button on the left side, RST = reset on the right side). They are
+#     not reachable from the back.
+#   - each button gets a small side "pod" on the body wall, in a window cut through the cover
+#     skirts:
+#       BOOT: hollow pod with a 0.55 mm flexible outer skin and a cantilever U-cut pad (living
+#             hinge) that presses the protruding nub
+#       RST : small solid tab with a 1.8 mm pinhole for a bent paper clip, on the nub axis
 #   - WS2812 LED: on the PCB back edge; shines out the SIDE through a 3.2 mm hole in the body
 #     right wall ~9.2 mm from the USB end, visible in the seam between back and bezel skirts
 #   - the board already carries four brass standoffs (3.0 mm assumed) on its back; the back
@@ -86,14 +86,17 @@ body = body | cut(plan_at(win_w, win_l, 1.2, z_reb1 - 0.1, 10.5))      # front o
 body = body | cut(box(15.0, 4.0, 5.0, at = [0, -bl / 2, 4.2]))
 # FPC slot in the top wall
 body = body | cut(box(10.0, 4.0, 2.4, at = [0, bl / 2, 6.3]))
-# side buttons on the USB end wall: BOOT (left, x=-6.8) = flexible membrane, RST (right, x=+6.8)
-# = pinhole. Buttons sit at z 4.6 on the board edge and protrude sideways.
-btn_x = -6.8
-btn_z = 4.6
-body = body | cut(box(6.0, 1.6, 3.0, at = [btn_x, -bl / 2 + 0.0, btn_z]))          # outside pocket, 0.4 left
-body = body | add(cyl(1.0, 1.3, at = [btn_x, -bl / 2 + body_w + 0.6, btn_z], rot = [90, 0, 0]))  # nub
-rst_x = 6.8
-body = body | cut(cyl(0.9, 4.0, at = [rst_x, -bl / 2 + 0.5, btn_z], rot = [90, 0, 0]))         # pinhole
+# side button pods on the two LONG walls, ~7.3 mm from the USB end (nubs point 180 deg apart)
+btn_y = -(pcb_l / 2) + 7.3
+btn_z = 3.65
+# BOOT (left side): hollow pod + flexible 0.55 mm skin + cantilever pad (U-cut slots), open to cavity
+body = body | add(box(0.9, 6.0, 2.6, at = [-bw / 2 - 0.45, btn_y, btn_z]))
+body = body | cut(box(1.6, 4.6, 1.8, at = [-11.15, btn_y, btn_z]))
+body = body | cut(box(0.7, 0.6, 1.5, at = [-12.25, btn_y - 2.2, btn_z + 0.15]))
+body = body | cut(box(0.7, 0.6, 1.5, at = [-12.25, btn_y + 2.2, btn_z + 0.15]))
+# RST (right side): solid tab with a 1.8 mm pinhole on the nub axis
+body = body | add(box(0.9, 3.4, 2.6, at = [bw / 2 + 0.45, btn_y, btn_z]))
+body = body | cut(cyl(0.9, 3.0, at = [bw / 2 + 0.3, btn_y, btn_z], rot = [0, 90, 0]))
 # the board keeps its four brass standoffs (3.0 mm); no printed bosses needed in the frame
 hx = hole_dx / 2
 hy0 = -(pcb_l / 2) + hole_in
@@ -117,11 +120,12 @@ _crown = extrude2d(crown_pts, -L / 2, L / 2, plane = "xz")
 _crown = _crown | intersect(plan_at(W, L, rc, 0, 12))
 # short skirt that slides over the body front rim
 _skirt = plan_at(W, L, rc, 5.9, 8.1) | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 5.6, 8.2))
-# remove the bezel skirt at the USB end (the body end wall with the buttons stays exposed)
-_skirt = _skirt | cut(box(W + 4, 6.0, 6.0, at = [0, -L / 2 + 1.8, 6.5]))
+# window in the bezel skirt for the two button pods (both sides, at the button y band)
+_skirt = _skirt | cut(box(W + 4, 6.2, 2.4, at = [0, -8.7, 7.1]))
 bezel = _crown | add(_skirt)
 bezel = bezel | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 5.0, 7.65))  # hollow
 bezel = bezel | cut(plan_at(win_w, win_l, 1.2, 6.8, 10.5))                                 # LCD window
+bezel = bezel | cut(box(15.0, 4.0, 5.0, at = [0, -L / 2 + 1.0, 4.2]))                      # USB mouth
 # friction snap bead on the bezel inner wall
 bezel = bezel | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - cover_w + 0.2, 6.9, 7.28)
                     | cut(plan_at(bw - 0.35, bl - 0.35, rc - cover_w - gap - 0.1, 6.8, 7.4)))
@@ -129,11 +133,12 @@ bezel = bezel | add(plan_at(W - 2 * cover_w + 0.5, L - 2 * cover_w + 0.5, rc - c
 # ============================ BACK COVER (snap on from rear) ============================
 back = plan_at(W, L, rc, 0, z_back)
 _back_skirt = plan_at(W, L, rc, z_back, 3.4) | cut(plan_at(W - 2 * cover_w, L - 2 * cover_w, rc - cover_w, 1.2, 3.7))
-# remove the back skirt at the USB end as well (open U-sleeves at the button/USB end)
-_back_skirt = _back_skirt | cut(box(W + 4, 6.0, 4.0, at = [0, -L / 2 + 1.8, 2.4]))
+# window in the back skirt for the button pods (both sides)
+_back_skirt = _back_skirt | cut(box(W + 4, 6.2, 2.4, at = [0, -8.7, 2.55]))
 back = back | add(_back_skirt)
 # (no USB mouth, no button or reset holes here: buttons are on the side/end wall of the body)
 # four counterbored M2 screw holes through the back plate into the board's brass standoffs
+back = back | cut(box(15.0, 4.0, 5.0, at = [0, -L / 2 + 1.0, 4.2]))                        # USB mouth
 back = back | cut(cyl(1.15, 4.0, at = [[hx, hy0, 1.0], [-hx, hy0, 1.0], [hx, hy1, 1.0], [-hx, hy1, 1.0]]))
 back = back | cut(cyl(1.9, 1.2, at = [[hx, hy0, 0.4], [-hx, hy0, 0.4], [hx, hy1, 0.4], [-hx, hy1, 0.4]]))
 # two shallow recessed pockets for 3M removable tape strips, clear of the screw counterbores
