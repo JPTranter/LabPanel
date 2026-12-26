@@ -173,7 +173,8 @@ lost → page scene.
   DC GPIO15, RST GPIO21.
 - Backlight: GPIO22 via LEDC, **max 50 %** (Waveshare warning: > 50 % can damage the panel),
   boot level restored from flash (30 % fresh).
-- RGB LED: WS2812 on GPIO8 (GRB).
+- RGB LED: WS2812 on GPIO8 — **RGB colour order** (`rgb_order: RGB`; the usual GRB setting makes
+  red scenes show green on this board).
 - Button: GPIO9 active-low (filtered 15 ms).
 - microSD: SPI mode, CS GPIO4; FAT long filenames + VFS directory support enabled in
   `sdkconfig_options` (ESPHome disables both by default; without them `stat/mkdir/readdir`
