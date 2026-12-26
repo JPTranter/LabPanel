@@ -88,13 +88,13 @@ One button on GPIO9:
 
 1. **Hold the button** on any page for about half a second. The `BRIGHTNESS` screen opens with
    two rows:
-   - **LCD** — the screen backlight, 5–50 % (Waveshare warns to stay at or below 50 %; do not
-     expect more than 50 %).
-   - **LED** — the RGB status LED brightness, 0–50 %.
+   - **LCD** — the screen backlight, 0–100 % (Waveshare notes warn that >50 % for long periods can
+     stress the panel; the default stays 30 %).
+   - **LED** — the RGB status LED brightness, 0–100 %.
 2. **Click** to select the row you want (the highlighted row is the one that changes).
 3. **Hold** the button: the number steps up or down by 5 % every ~0.2 s while you keep holding
-   and stops when you let go. Each new hold reverses the direction; the value bounces off the
-   limits. The screen brightness or the LED changes live as the number moves. Values always snap
+   and stops when you let go. It stops at the extremes (0 % / 100 % — no bounce/wrap); the next
+   hold reverses the direction. The screen brightness or the LED changes live as the number moves. Values always snap
    to multiples of 5 % (5, 10, 15 …).
 4. While the Brightness UI is open the LED runs a **rainbow breathing cycle** at the LED level
    (even at night), so you can see the LED value change — also while you are editing LCD.
@@ -171,8 +171,8 @@ lost → page scene.
 - Display: `mipi_spi` model `WAVESHARE-ESP32-C6-LCD-1.47`, rotation 90 → 320×172.
   SPI: CLK GPIO7, MOSI GPIO6, MISO GPIO5 (SD card is shared on the same bus), CS GPIO14,
   DC GPIO15, RST GPIO21.
-- Backlight: GPIO22 via LEDC, **max 50 %** (Waveshare warning: > 50 % can damage the panel),
-  boot level restored from flash (30 % fresh).
+- Backlight: GPIO22 via LEDC, 0–100 % (default 30 %, restored from flash). Waveshare warns that
+  >50 % for long periods can stress the panel.
 - RGB LED: WS2812 on GPIO8 — **RGB colour order** (`rgb_order: RGB`; the usual GRB setting makes
   red scenes show green on this board).
 - Button: GPIO9 active-low (filtered 15 ms).

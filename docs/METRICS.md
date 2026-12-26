@@ -61,7 +61,8 @@ runs a rainbow breathing cycle at the LED level, so the LED value change is visi
 editing LCD. Scene brightness envelopes run 35–100 % of the set LED level; the LED default is
 20 % (raise it in the Brightness UI — max 50 %).
 
-Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %, LED 0–50 %).
+Brightness editing snaps every step to the nearest multiple of 5 % (LCD 0–100 %, LED 0–100 %);
+holding stops at the extremes and each new hold reverses direction.
 
 ## Values that survive a reboot
 
@@ -124,8 +125,8 @@ Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %
   44 px face, 3-line greetings (Australia Day, King's Birthday, Melbourne Cup, birthdays) use the
   38 px face with a tighter 38 px step so icon + 3 lines fit the 172 px panel.
 - Button: click = next page · double = page 1 · triple = refresh HA data · hold ≥ 0.6 s (any page)
-  = open the **Brightness UI**: two rows, LCD (screen backlight 5–50 %) and LED (RGB status LED
-  level 0–50 %). In the UI: click toggles the selected row · hold ramps the selected value up or
+  = open the **Brightness UI**: two rows, LCD (screen backlight 0–100 %) and LED (RGB status LED
+  level 0–100 %). In the UI: click toggles the selected row · hold ramps the selected value up or
   down in 5 % steps every 220 ms (direction flips on each new hold, bounces at the limits; the
   display or LED changes live) · double click saves (both values are restore_value stores in
   flash) and returns to the running page. Page advance and dwell animations pause while the UI is
