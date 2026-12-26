@@ -1423,8 +1423,17 @@ interval:
           float ph = millis() / 1000.0f;
           float r = 0, g = 0, b = 0;
           float lvl = id(led_level).state / 100.0f;
-          int occ_today = OCC_NONE;
-          if (t.is_valid()) occ_today = occasion_for(t.year, t.month, t.day_of_month).occ;
+          int occ_today = OCC_NONE, off_g = 0;
+          if (t.is_valid()) {
+            OccInfo oi = occasion_for(t.year, t.month, t.day_of_month);
+            occ_today = oi.occ;
+            off_g = oi.nlines > 0 ? 1 : 0;
+          }
+          // the special-day choreography plays only while the greeting page itself is on screen;
+          // other pages keep their normal scenes (previously one event animation overrode every
+          // page for the whole day)
+          int pg_top = (int) id(page_idx) % (30 + off_g);
+          bool occ_page = (occ_today != OCC_NONE && pg_top == 1 + off_g);
 
           if ((hour >= 22 || hour < 7) && id(g_ui_mode) == 0) {
             id(rgb_led).turn_off().perform();
@@ -1462,9 +1471,9 @@ interval:
 
           // ── Special-day LED choreography: one animation per event, chosen from the occasion
           //    (not the colour group) so every day type looks and feels different.
-          if (occ_today == 11) {                     // CHRISTMAS: red / green tinsel alternation
+          if (occ_page && occ_today == 11) {          // CHRISTMAS: red / green tinsel alternation
             if (((int)(ph * 2.0f)) % 2 == 0) { r = 1.0f; } else { g = 0.75f; }
-          } else if (occ_today == 1) {              // NEW YEAR: firework burst, colour hops each second
+          } else if (occ_page && occ_today == 1) {              // NEW YEAR: firework burst, colour hops each second
             float c = fmodf(ph * 0.5f, 1.0f);
             float env = expf(-5.0f * c);            // sharp flash then dark gap
             int hue = ((int)(ph * 0.5f)) % 4;
@@ -1473,46 +1482,46 @@ interval:
             else if (hue == 1) { r = 0.25f * br; g = 0.90f * br; b = 1.0f * br; }
             else if (hue == 2) { r = 1.0f * br; g = 0.30f * br; b = 0.45f * br; }
             else { r = 0.85f * br; g = 0.40f * br; b = 1.0f * br; }
-          } else if (occ_today == 2) {              // AUSTRALIA DAY: green and gold slow wave
+          } else if (occ_page && occ_today == 2) {              // AUSTRALIA DAY: green and gold slow wave
             float w = 0.5f + 0.5f * sinf(ph * 1.8f);
             r = 1.0f * w; g = 0.82f * (0.55f + 0.45f * (1.0f - w)); b = 0.05f;
-          } else if (occ_today == 3) {              // LABOUR DAY: hard-hat amber, steady calm breath
+          } else if (occ_page && occ_today == 3) {              // LABOUR DAY: hard-hat amber, steady calm breath
             float p = 0.55f + 0.40f * sinf(ph * 1.2f);
             r = 1.0f * p; g = 0.76f * p; b = 0.10f * p;
-          } else if (occ_today == 4) {              // GOOD FRIDAY: solemn dim violet, very slow fade
+          } else if (occ_page && occ_today == 4) {              // GOOD FRIDAY: solemn dim violet, very slow fade
             float p = 0.50f + 0.50f * sinf(ph * 0.45f);
             r = 0.58f * p; g = 0.42f * p; b = 1.0f * p;
-          } else if (occ_today == 5) {              // EASTER SATURDAY: paschal candle flame flicker
+          } else if (occ_page && occ_today == 5) {              // EASTER SATURDAY: paschal candle flame flicker
             float fl = 0.70f + 0.30f * (0.5f + 0.5f * sinf(ph * 7.0f) * sinf(ph * 2.1f));
             r = 1.0f * fl; g = 0.62f * fl; b = 0.16f * fl;
-          } else if (occ_today == 6) {              // EASTER SUNDAY: pastel spring wave
+          } else if (occ_page && occ_today == 6) {              // EASTER SUNDAY: pastel spring wave
             r = 0.55f + 0.35f * sinf(ph * 1.1f);
             g = 0.60f + 0.30f * sinf(ph * 1.1f + 2.1f);
             b = 0.75f + 0.25f * sinf(ph * 1.1f + 4.2f);
-          } else if (occ_today == 7) {              // EASTER MONDAY: bunny hop-hop-pause (lilac)
+          } else if (occ_page && occ_today == 7) {              // EASTER MONDAY: bunny hop-hop-pause (lilac)
             float hop = fmodf(ph, 1.1f);
             float p = (hop < 0.15f) ? 1.0f : ((hop > 0.30f && hop < 0.45f) ? 0.8f : 0.12f);
             r = 0.82f * p; g = 0.74f * p; b = 1.0f * p;
-          } else if (occ_today == 8) {              // ANZAC DAY: solemn poppy red, slow deep breathe
+          } else if (occ_page && occ_today == 8) {              // ANZAC DAY: solemn poppy red, slow deep breathe
             float p = 0.45f + 0.55f * (0.5f + 0.5f * sinf(ph * 0.9f));
             r = 0.95f * p; g = 0.10f * p; b = 0.10f * p;
-          } else if (occ_today == 9) {              // KING'S BIRTHDAY: purple and gold royal chase
+          } else if (occ_page && occ_today == 9) {              // KING'S BIRTHDAY: purple and gold royal chase
             float w = 0.5f + 0.5f * sinf(ph * 1.4f);
             r = (0.55f + 0.45f * w); g = (0.20f + 0.60f * w); b = (0.85f - 0.65f * w);
-          } else if (occ_today == 10) {             // MELBOURNE CUP: gold shimmer with turf green blink
+          } else if (occ_page && occ_today == 10) {             // MELBOURNE CUP: gold shimmer with turf green blink
             float sh = 0.55f + 0.45f * (0.5f + 0.5f * sinf(ph * 6.0f) * sinf(ph * 1.7f));
             if (fmodf(ph, 2.6f) > 2.3f) { r = 0.05f; g = 0.85f; b = 0.25f; }  // occasional green turf flash
             else { r = 1.0f * sh; g = 0.80f * sh; b = 0.14f * sh; }
-          } else if (occ_today == 12) {             // BOXING DAY: red gift glow with gold sparkles
+          } else if (occ_page && occ_today == 12) {             // BOXING DAY: red gift glow with gold sparkles
             float sp = 0.5f + 0.5f * sinf(ph * 5.0f) * sinf(ph * 2.3f);
             float pulse = 0.65f + 0.35f * (0.5f + 0.5f * sinf(ph * 1.1f));
             r = 1.0f * pulse;
-            g = 0.22f * pulse + 0.55f * sp;
-            b = 0.22f * pulse + 0.15f * sp;
-          } else if (occ_today == 13 || occ_today == 14) {   // BIRTHDAY: candle flame flicker
+            g = 0.16f * pulse + 0.30f * sp;
+            b = 0.10f * pulse + 0.05f * sp;
+          } else if (occ_page && occ_today == 13 || occ_today == 14) {   // BIRTHDAY: candle flame flicker
             float fl = 0.70f + 0.30f * (0.5f + 0.5f * sinf(ph * 9.0f) * sinf(ph * 2.3f));
             r = 1.0f; g = 0.55f * fl; b = 0.22f * fl;
-          } else if (occ_today == 15) {             // ANNIVERSARY: pink heartbeat glow
+          } else if (occ_page && occ_today == 15) {             // ANNIVERSARY: pink heartbeat glow
             float pu = 0.65f + 0.35f * sinf(ph * 0.8f);
             r = 1.0f * pu; g = 0.55f * pu; b = 0.62f * pu;
           } else if (crit) {

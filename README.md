@@ -116,10 +116,11 @@ lost → page scene.
 - Weather metrics: slow blue drift · HomeLab (amber): "lub-dub" heartbeat; UPS page shows
   charge colour (green/amber/red) · Markets: violet base tinted by that page's daily trend
   (green shimmer up, red shimmer down, steady violet flat)
-- Any critical threshold: red pulse · Special-day events: one animation each (fireworks, green &
-  gold wave, amber breath, violet fade, candle flicker, pastel wave, bunny hop, poppy red
-  breathe, purple & gold chase, gold shimmer with turf flash, red/green tinsel, red glow with
-  gold sparkle, candle flicker, pink pulse).
+- Any critical threshold: red pulse · Special-day events: one animation each, played **while the
+greeting page is on screen** (fireworks, green & gold wave, amber breath, violet fade, candle
+  flicker, pastel wave, bunny hop, poppy red breathe, purple & gold chase, gold shimmer with turf
+  flash, red/green tinsel, red glow with gold sparkle, candle flicker, pink pulse); the other
+  pages keep their normal scenes.
 
 ### The art page and the microSD card
 
