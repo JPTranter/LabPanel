@@ -38,6 +38,45 @@ def fx():
     return float(d["rates"]["AUD"])
 
 
+def ai_budget():
+    """OpenRouter key/workspace budget (GET /api/v1/auth/key -> budgets[]): limit_usd, spend_usd,
+    reset_interval. Read fresh every fetch so a changed budget amount/duration is picked up."""
+    import re
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        for p in ("/etc/labpanel.env", os.path.expanduser("~/.labpanel/.env")):
+            if os.path.exists(p):
+                for line in open(p, encoding="utf-8", errors="ignore"):
+                    m = re.match(r"\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
+                    if m:
+                        key = m.group(1).strip().strip('"').strip("'")
+                if key:
+                    break
+    if not key:
+        return None
+    req = urllib.request.Request("https://openrouter.ai/api/v1/auth/key",
+                                 headers={"Authorization": "Bearer " + key})
+    d = json.loads(urllib.request.urlopen(req, timeout=20).read().decode()).get("data", {})
+    budgets = d.get("budgets") or []
+    pick = next((b for b in budgets if b.get("scope") == "workspace"), None)
+    if pick is None and budgets:
+        pick = budgets[0]
+    if pick is None:
+        if d.get("limit") is None:
+            return None
+        pick = {"limit_usd": d.get("limit"),
+                "spend_usd": (d.get("limit") or 0) - (d.get("limit_remaining") or 0),
+                "reset_interval": d.get("limit_reset"), "resets_at": None}
+    limit = pick.get("limit_usd")
+    spent = pick.get("spend_usd")
+    if not limit:
+        return None
+    return {"limit": limit, "spent": round(spent or 0.0, 4),
+            "pct": round(100.0 * (spent or 0.0) / limit, 1),
+            "reset": pick.get("reset_interval"), "resets_at": pick.get("resets_at"),
+            "scope": pick.get("scope")}
+
+
 def air():
     """Air pollution near local from Open-Meteo (free): PM2.5, PM10, European AQI.
     Grass/tree pollen are NOT available for Australia (CAMS pollen is Europe only - returns null)."""
@@ -89,6 +128,12 @@ def main():
         feed["air"] = air()
     except Exception as e:
         print("air fetch failed:", e)
+    try:
+        b = ai_budget()
+        if b:
+            feed["aibudget"] = b
+    except Exception as e:
+        print("ai budget fetch failed:", e)
 
     json.dump(state, open(STATE, "w"), indent=1)
     json.dump(feed, open(OUT, "w"), indent=1)

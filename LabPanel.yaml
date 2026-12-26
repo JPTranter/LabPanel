@@ -30,7 +30,7 @@ esphome:
       # 30 % is the middle of the user's range: 50 % too bright, 12 % too dark
       - light.turn_on:
           id: backlight
-          brightness: 0.3
+          brightness: !lambda 'return id(g_bl);'   # restored brightness from flash (default 0.3)
       - delay: 3s
       - lambda: 'ESP_LOGI("sd", "SD card %s at boot", id(sd_card).ready() ? "MOUNTED" : "NOT MOUNTED");'
       - delay: 2s
@@ -100,7 +100,9 @@ script:
                     id(g_fx_p) = root["fx"]["p"] | 0.0f;
                     id(g_fx_d) = root["fx"]["d"] | 0.0f;
                     id(g_air_pm) = root["air"]["pm25"] | 0.0f;
-                    id(g_seen)[12] = millis();   // pollution page freshness = feed freshness
+                    id(g_aibud_pct) = root["aibudget"]["pct"] | 0.0f;
+                    id(g_seen)[6] = millis();    // AI budget page freshness = feed freshness
+                    id(g_seen)[13] = millis();   // pollution page freshness = feed freshness
                     id(g_feed_ts) = (uint32_t) root["updated"] | (uint32_t) 0;
                     ESP_LOGI("feed", "gold %.2f silver %.2f plat %.2f btc %.0f fx %.4f", id(g_gold_p), id(g_silver_p), id(g_plat_p), id(g_btc_p), id(g_fx_p));
                     return true;
@@ -216,9 +218,9 @@ script:
     mode: single
     then:
       - lambda: |-
-          int n = 29;
+          int n = 30;
           auto t = id(ha_time).now();
-          if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 30;
+          if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 31;
           if (id(page_idx) != n - 2) return;
           if (id(g_art_name).size() > 0) id(g_art_prev) = id(g_art_name);
           id(g_art_name) = "";
@@ -364,7 +366,7 @@ font:
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_unit
     size: 52
-    glyphs: "0123456789$.,:%°-+"
+    glyphs: "0123456789$.,:%°-+cgm ³/"
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_msg
     size: 44
@@ -384,8 +386,40 @@ number:
 
 globals:
   - id: g_seen
-    type: std::array<uint32_t, 19>
-    initial_value: "std::array<uint32_t, 19>()"
+    type: std::array<uint32_t, 20>
+    initial_value: "std::array<uint32_t, 20>()"
+  # AI values persisted across reboots (shown until HA pushes fresh states, so spend never reads 0)
+  - id: g_cr_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_day_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_hour_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_week_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_month_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_use_s
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_aibud_pct
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: g_bl_overlay_until
+    type: uint32_t
+    initial_value: "0"
   - id: g_fx_p
     type: float
     initial_value: "0"
@@ -421,6 +455,7 @@ globals:
   # Button long-press brightness ramp: hold = ramp, release, hold again = ramp the other way.
   - id: g_bl
     type: float
+    restore_value: true
     initial_value: "0.3"
   - id: g_btn_press
     type: uint32_t
@@ -547,9 +582,9 @@ binary_sensor:
         then:
           - logger.log: "button: single click - next page"
           - lambda: |-
-              int n = 29;
+              int n = 30;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 30;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 31;
               id(page_idx) = (id(page_idx) + 1) % n;
               id(last_adv_ms) = millis();
               id(led_fx_mode) = 2;
@@ -569,7 +604,7 @@ display:
     buffer_size: 100%
     lambda: |-
       // Page order on boot: 0 clock | 1 greeting (special day) | sunrise | sunset | weather |
-      // 24 metrics | ART last. 29 pages normally, 30 on a special day.
+      // 25 metrics | ART last. 30 pages normally, 31 on a special day.
       auto now = id(ha_time).now();
       OccInfo occ = {{"", "", ""}, 0, FX_NONE};
       if (now.is_valid()) occ = occasion_for(now.year, now.month, now.day_of_month);
@@ -578,7 +613,7 @@ display:
       int sunset_pg = 2 + off;
       int weather_pg = 3 + off;
       int metric0_pg = 4 + off;          // first metric page (metric m = pg - metric0_pg)
-      int art_pg = metric0_pg + 24;
+      int art_pg = metric0_pg + 25;
       int total_pages = art_pg + 1;
       int pg = id(page_idx) % total_pages;
       int hour = now.is_valid() ? now.hour : 12;
@@ -591,6 +626,31 @@ display:
       Color accent = c_ai;
 
       it.fill(bg);
+
+      // Brightness overlay: shown while the button hold-ramp is active (and ~1.6 s after), so the
+      // new level is visible as it is set.
+      if (millis() < id(g_bl_overlay_until)) {
+        int pctv = (int) lroundf(id(g_bl) * 100.0f);
+        char bb[8];
+        snprintf(bb, sizeof(bb), "%d", pctv);
+        Color baccent(255, 214, 102);
+        it.filled_rectangle(0, 0, 6, 172, baccent);
+        it.printf(16, 8, id(f_label), label_col, TextAlign::TOP_LEFT, "BRIGHTNESS");
+        int bx, by, bw, bh, ux, uy, uw, uh;
+        it.get_text_bounds(0, 0, bb, id(f_value), TextAlign::BASELINE_LEFT, &bx, &by, &bw, &bh);
+        it.get_text_bounds(0, 0, "%", id(f_unit), TextAlign::BASELINE_LEFT, &ux, &uy, &uw, &uh);
+        int btotal = bw + 4 + uw;
+        int bvx = 6 + (308 - btotal) / 2;
+        int byb = 50 - by;
+        it.printf(bvx, byb, id(f_value), fg, TextAlign::BASELINE_LEFT, "%s", bb);
+        it.printf(bvx + bw + 4, byb, id(f_unit), unit_col, TextAlign::BASELINE_LEFT, "%s", "%");
+        it.filled_rectangle(16, 153, 288, 5, track);
+        int bfw = (int) (288.0f * id(g_bl) / 0.50f);   // full bar = Waveshare max 50 %
+        if (bfw > 288) bfw = 288;
+        if (bfw > 0)
+          it.filled_rectangle(16, 153, bfw, 5, baccent);
+        return;
+      }
 
       if (pg == art_pg) {
         // Art page: full-bleed cached picture from the SD card, static (the owner does not want
@@ -660,7 +720,7 @@ display:
         else if (pg == sunrise_pg) jp = 1;
         else if (pg == sunset_pg) jp = 2;
         int p = jp - 4;
-        int grp = jp < 4 ? -1 : (p < 6 ? 0 : (p < 13 ? 1 : (p < 19 ? 2 : 3)));
+        int grp = jp < 4 ? -1 : (p < 7 ? 0 : (p < 14 ? 1 : (p < 20 ? 2 : 3)));
         Color c_clock(148, 163, 184), c_dawn(255, 170, 60), c_dusk(255, 110, 60);
         accent = jp == 0 ? c_clock : (jp == 1 ? c_dawn : (jp == 2 ? c_dusk
                  : (grp == 0 ? c_ai : (grp == 1 ? c_wx : (grp == 2 ? c_lab : c_mkt)))));
@@ -675,7 +735,7 @@ display:
 
         const char *label = "";
         char label_buf[24];
-        char main_s[16], suf_s[8];
+        char main_s[16], suf_s[16];
         snprintf(main_s, sizeof(main_s), "--");
         suf_s[0] = 0;
         bool warn_flag = false, crit_flag = false;
@@ -726,110 +786,134 @@ display:
           if (have && tp != std::string::npos && iso.size() >= tp + 6)
             snprintf(main_s, sizeof(main_s), "%s", iso.substr(tp + 1, 5).c_str());
         } else switch (p) {
-          case 0: label = "AI CREDITS LEFT";
-            if (id(s_credits).has_state()) {
-              float v = id(s_credits).state; money(v); av = v;
+          case 0: { label = "AI CREDITS LEFT";
+            // last known value restored from flash is shown until HA pushes a fresh state
+            float v = id(s_credits).has_state() ? id(s_credits).state : id(g_cr_s);
+            if (v > 0.0f || id(s_credits).has_state()) {
+              money(v); av = v;
               if (v < 20.0f) warn_flag = true;
               if (v < 10.0f) crit_flag = true;
             }
             break;
+          }
           case 1: label = "AI SPEND TODAY";
-            if (id(s_day).has_state()) { av = id(s_day).state; money(av); } break;
+            if (id(s_day).has_state()) { av = id(s_day).state; money(av); }
+            else if (id(g_day_s) > 0.0f) { av = id(g_day_s); money(av); }
+            break;
           case 2: label = "AI SPEND HOUR";
-            if (id(s_hour).has_state()) { av = id(s_hour).state; money(av); } break;
+            if (id(s_hour).has_state()) { av = id(s_hour).state; money(av); }
+            else if (id(g_hour_s) > 0.0f) { av = id(g_hour_s); money(av); }
+            break;
           case 3: label = "AI SPEND WEEK";
-            if (id(s_week).has_state()) { av = id(s_week).state; money(av); } break;
+            if (id(s_week).has_state()) { av = id(s_week).state; money(av); }
+            else if (id(g_week_s) > 0.0f) { av = id(g_week_s); money(av); }
+            break;
           case 4: label = "AI SPEND MONTH";
-            if (id(s_month).has_state()) { av = id(s_month).state; money(av); } break;
+            if (id(s_month).has_state()) { av = id(s_month).state; money(av); }
+            else if (id(g_month_s) > 0.0f) { av = id(g_month_s); money(av); }
+            break;
           case 5: label = "AI TOTAL USED";
             if (id(s_usage).has_state() && id(s_total).has_state() && id(s_total).state > 0) {
               float v = id(s_usage).state / id(s_total).state * 100.0f; pct(v); av = v;
               if (v >= 90.0f) warn_flag = true;
+            } else if (id(g_use_s) > 0.0f) {
+              float v = id(g_use_s); pct(v); av = v;
+              if (v >= 90.0f) warn_flag = true;
             }
             break;
-          case 6: label = "OUTSIDE TEMP";
+          case 6: label = "AI BUDGET USED";
+            // % of the OpenRouter budget (limit/interval read live from the OpenRouter API each
+            // feed fetch: currently the workspace budget, e.g. $10/day)
+            if (id(g_aibud_pct) > 0.0f || id(g_feed_ts) != 0) {
+              float v = id(g_aibud_pct); pct(v); av = v;
+              if (v >= 80.0f) warn_flag = true;
+              if (v >= 100.0f) crit_flag = true;
+            }
+            break;
+          case 7: label = "OUTSIDE TEMP";
             if (id(s_outside).has_state()) deg1(id(s_outside).state); break;
-          case 7: label = "FEELS LIKE";
+          case 8: label = "FEELS LIKE";
             if (id(s_feels).has_state()) deg1(id(s_feels).state); break;
-          case 8: label = "HUMIDITY";
+          case 9: label = "HUMIDITY";
             if (id(s_humidity).has_state()) { av = id(s_humidity).state; pct(av); } break;
-          case 9: label = "DEW POINT";
+          case 10: label = "DEW POINT";
             if (id(s_dew).has_state()) deg1(id(s_dew).state); break;
-          case 10: label = "UV INDEX";
+          case 11: label = "UV INDEX";
             if (id(s_uv).has_state()) {
               float v = id(s_uv).state; plain(v);
               if (v >= 8.0f) warn_flag = true;
               if (v >= 11.0f) crit_flag = true;
             }
             break;
-          case 11: label = "RAIN CHANCE";
+          case 12: label = "RAIN CHANCE";
             if (id(s_rain).has_state()) { av = id(s_rain).state; pct(av); } break;
-          case 12: label = "POLLUTION";
+          case 13: label = "AIR PM2.5";
             if (id(g_air_pm) > 0) {
-              float v = id(g_air_pm); plain(v);   // PM2.5 ug/m3 (pollution; no AU pollen source)
+              float v = id(g_air_pm); plain(v);   // PM2.5 in ug/m3 with the unit as the suffix
+              snprintf(suf_s, sizeof(suf_s), "mcg/m³");   // ChakraPetch has no micro sign; mcg = µg
               if (v >= 25.0f) warn_flag = true;
               if (v >= 55.0f) crit_flag = true;
             }
             break;
-          case 13: label = "NAS DISK USED";
+          case 14: label = "NAS DISK USED";
             if (id(s_nas).has_state()) {
               float v = id(s_nas).state; pct(v); av = v;
               if (v >= 85.0f) warn_flag = true;
               if (v >= 92.0f) crit_flag = true;
             }
             break;
-          case 14: label = "NAS TEMP";
+          case 15: label = "NAS TEMP";
             if (id(s_nastemp).has_state()) {
               float v = id(s_nastemp).state; deg0(v);
               if (v >= 55.0f) warn_flag = true;
             }
             break;
-          case 15: label = "PROXMOX MEM";
+          case 16: label = "HOMELAB MEM";
             if (id(s_pvemem).has_state()) {
               float v = id(s_pvemem).state; pct(v); av = v;
               if (v >= 85.0f) warn_flag = true;
               if (v >= 92.0f) crit_flag = true;
             }
             break;
-          case 16: label = "PROXMOX CPU";
+          case 17: label = "HOMELAB CPU";
             if (id(s_pvetemp).has_state()) {
               float v = id(s_pvetemp).state; deg0(v);
               if (v >= 70.0f) warn_flag = true;
               if (v >= 80.0f) crit_flag = true;
             }
             break;
-          case 17: label = "ECOFLOW BATT";
+          case 18: label = "ECOFLOW BATT";
             if (id(s_eco).has_state()) {
               float v = id(s_eco).state; pct(v); av = v;
               if (v < 30.0f) warn_flag = true;
               if (v < 15.0f) crit_flag = true;
             }
             break;
-          case 18: label = "SD CARD USED";
+          case 19: label = "SD CARD USED";
             if (id(sd_card).ready() && id(sd_card).used_pct() >= 0.0f) {
               float v = id(sd_card).used_pct(); pct(v); av = v;
               if (v >= 90.0f) warn_flag = true;
             }
             break;
-          case 19: label = "GOLD";
+          case 20: label = "GOLD";
             if (id(g_gold_p) > 0) money(id(g_gold_p)); break;
-          case 20: label = "SILVER";
+          case 21: label = "SILVER";
             if (id(g_silver_p) > 0) money(id(g_silver_p)); break;
-          case 21: label = "PLATINUM";
+          case 22: label = "PLATINUM";
             if (id(g_plat_p) > 0) money(id(g_plat_p)); break;
-          case 22: label = "BITCOIN";
+          case 23: label = "BITCOIN";
             if (id(g_btc_p) > 0) { snprintf(main_s, sizeof(main_s), "$%.0f", id(g_btc_p)); }
             break;
-          case 23: label = "USD TO AUD";
+          case 24: label = "USD TO AUD";
             if (id(g_fx_p) > 0) snprintf(main_s, sizeof(main_s), "%.4f", id(g_fx_p));
             break;
         }
 
         // Page intro animation (1.2 s eased; full 110 kB framebuffer now, so nothing tears):
-        // roll (m 0-4): money counts up | fill (5,8,11,13,15,17,18): bar at y 153 sweeps to value %
-        // rise (6,7,9,10,12,14,16,23): value settles from 24 px below | ticker (19-22): value slides
-        // in from the trend side and the arrow pulses | alarm pulse: warn/crit value breathes.
-        bool is_fill = (jp >= 4) && (p == 5 || p == 8 || p == 11 || p == 13 || p == 15 || p == 17 || p == 18);
+        // roll (m 0-4): money counts up | fill (5,6,9,12,14,16,18,19): bar at y 153 sweeps to value %
+        // rise (7,8,10,11,13,15,17,24): value settles below | ticker (20-23): slides in from the
+        // trend side + arrow pulses | alarm pulse: warn/crit value breathes.
+        bool is_fill = (jp >= 4) && (p == 5 || p == 6 || p == 9 || p == 12 || p == 14 || p == 16 || p == 18 || p == 19);
         bool no_data = (main_s[0] == '-' && main_s[1] == '-' && main_s[2] == 0);
         int ady = 0;
         if (!no_data) {
@@ -840,10 +924,10 @@ display:
           } else if (jp >= 4) {
             if (p <= 4) {
               money(av * ie);
-            } else if (p == 6 || p == 7 || p == 9 || p == 10 || p == 12 || p == 14 || p == 16 || p == 23) {
+            } else if (p == 7 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15 || p == 17 || p == 24) {
               ady = (int) ((1.0f - ie) * 24.0f);
-            } else if (p >= 19 && p <= 22) {
-              float d0 = p == 19 ? id(g_gold_d) : (p == 20 ? id(g_silver_d) : (p == 21 ? id(g_plat_d) : id(g_btc_d)));
+            } else if (p >= 20 && p <= 23) {
+              float d0 = p == 20 ? id(g_gold_d) : (p == 21 ? id(g_silver_d) : (p == 22 ? id(g_plat_d) : id(g_btc_d)));
               ady = (int) ((1.0f - ie) * 26.0f * (d0 > 0.05f ? 1.0f : (d0 < -0.05f ? -1.0f : 0.0f)));
             }
           }
@@ -851,22 +935,23 @@ display:
 
         // Stale = value not heard from within its own expected change cadence (set 2026-12-24).
         bool stale = false;
-        if (jp >= 4 && p < 18) {
+        if (jp >= 4 && p < 20 && p != 19) {
           uint32_t lim = 1800000UL;                      // default 30 min
           if (p <= 4) lim = 21600000UL;                  // OpenRouter spend/credits: 6 h (quiet nights)
           else if (p == 5) lim = 43200000UL;             // total used: 12 h
-          else if (p <= 9) lim = 7200000UL;              // temp / feels / humidity / dew point: 2 h
-          else if (p <= 11) lim = 86400000UL;            // UV / rain forecast: 24 h
-          else if (p == 12) lim = 21600000UL;            // pollution (feed): 6 h
-          else if (p == 13) lim = 604800000UL;           // NAS disk used: 7 days
-          else if (p == 14) lim = 7200000UL;             // NAS temp: 2 h
-          else if (p == 15) lim = 1800000UL;             // Proxmox memory: 30 min
-          else if (p == 16) lim = 7200000UL;             // Proxmox CPU temp: 2 h
-          else if (p == 17) lim = 86400000UL;            // EcoFlow battery: 24 h
+          else if (p == 6) lim = 21600000UL;             // AI budget used (feed): 6 h
+          else if (p <= 10) lim = 7200000UL;             // temp / feels / humidity / dew point: 2 h
+          else if (p <= 12) lim = 86400000UL;            // UV / rain forecast: 24 h
+          else if (p == 13) lim = 21600000UL;            // air PM2.5 (feed): 6 h
+          else if (p == 14) lim = 604800000UL;           // NAS disk used: 7 days
+          else if (p == 15) lim = 7200000UL;             // NAS temp: 2 h
+          else if (p == 16) lim = 1800000UL;             // HomeLab memory: 30 min
+          else if (p == 17) lim = 7200000UL;             // HomeLab CPU temp: 2 h
+          else if (p == 18) lim = 86400000UL;            // EcoFlow battery: 24 h
           uint32_t seen = id(g_seen)[p];
           if (seen == 0 || (millis() - seen) > lim) stale = true;
           stale = stale && hour >= 6 && hour < 23;
-        } else if (jp >= 4 && p >= 19) {  // markets + FX; p18 SD used and clock/sun pages are never stale
+        } else if (jp >= 4 && p >= 20) {  // markets + FX; p19 SD used and clock/sun pages are never stale
           bool old_feed = id(g_feed_ts) == 0 || (now.is_valid() && (uint32_t) now.timestamp > id(g_feed_ts) + 7200UL);
           if (old_feed) stale = true;
         }
@@ -929,17 +1014,23 @@ display:
           labpanel_sun_icon(it, 288, 106, c_dusk, false);
 
         // Fill sweep: thin bar under the value grows 0 -> value% over the intro, then stays.
+        // Bar colour shows the state: EcoFlow battery is green when healthy (>=30 %), amber low,
+        // red critical; other pages use the group accent unless warn/crit.
         if (is_fill) {
           float pct_v = av < 0.0f ? 0.0f : (av > 100.0f ? 100.0f : av);
+          Color fillc = accent;
+          if (jp >= 4 && p == 18) fillc = av < 15.0f ? c_crit : (av < 30.0f ? c_warn : Color(74, 222, 128));
+          else if (crit_flag) fillc = c_crit;
+          else if (warn_flag) fillc = c_warn;
           it.filled_rectangle(16, 153, 288, 5, track);
           int fillw = (int) (288.0f * ie * pct_v / 100.0f);
           if (fillw > 0)
-            it.filled_rectangle(16, 153, fillw, 5, accent);
+            it.filled_rectangle(16, 153, fillw, 5, fillc);
         }
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review)
-        if (p >= 19 && p <= 22) {
-          float d = p == 19 ? id(g_gold_d) : (p == 20 ? id(g_silver_d) : (p == 21 ? id(g_plat_d) : id(g_btc_d)));
+        if (p >= 20 && p <= 23) {
+          float d = p == 20 ? id(g_gold_d) : (p == 21 ? id(g_silver_d) : (p == 22 ? id(g_plat_d) : id(g_btc_d)));
           Color up_c(74, 222, 128), dn_c(248, 113, 113);
           // Intro: the arrow pulses twice (grows about its centre). It sits wholly in the top
           // band (rows 10-31 < 86), so its redraw does not cross the band seam.
@@ -965,7 +1056,7 @@ display:
       if (pg != art_pg) {
         int barw = 70, bgap = 6, bx0 = 11, by = 164, bh = 5;
         int pm = pg - metric0_pg;
-        int grp = (pm < 0 || pm >= 24) ? -1 : (pm < 6 ? 0 : (pm < 13 ? 1 : (pm < 19 ? 2 : 3)));
+        int grp = (pm < 0 || pm >= 25) ? -1 : (pm < 7 ? 0 : (pm < 14 ? 1 : (pm < 20 ? 2 : 3)));
         float prog = (float)(millis() - id(last_adv_ms)) / 6000.0f;
         if (prog < 0.02f) prog = 0.02f;
         if (prog > 1.0f) prog = 1.0f;
@@ -999,9 +1090,9 @@ interval:
           then:
             - lambda: |-
                 id(last_adv_ms) = millis();
-                int n = 29;
+                int n = 30;
                 auto t = id(ha_time).now();
-                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 30;
+                if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 31;
                 id(page_idx) = (id(page_idx) + 1) % n;
             - script.execute: art_plan
             - component.update: lcd
@@ -1013,9 +1104,9 @@ interval:
       - if:
           condition:
             lambda: |-
-              int n = 29;
+              int n = 30;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 30;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 31;
               return id(page_idx) != n - 1;
           then:
             - component.update: lcd
@@ -1026,9 +1117,9 @@ interval:
       - if:
           condition:
             lambda: |-
-              int n = 29;
+              int n = 30;
               auto t = id(ha_time).now();
-              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 30;
+              if (t.is_valid() && occasion_for(t.year, t.month, t.day_of_month).nlines > 0) n = 31;
               return id(page_idx) != n - 1 && (millis() - id(last_adv_ms)) < 1300;
           then:
             - component.update: lcd
@@ -1068,15 +1159,17 @@ interval:
               id(g_btn_last) = nowm;
             } else if (nowm - id(g_btn_press) > 600) {
               id(g_btn_ramped) = 1;
-              if (nowm - id(g_btn_last) >= 120) {
+              if (nowm - id(g_btn_last) >= 100) {
                 id(g_btn_last) = nowm;
-                float nb = id(g_bl) + id(g_btn_dir) * 0.01f;
+                float nb = id(g_bl) + id(g_btn_dir) * 0.02f;
                 if (nb >= 0.50f) { nb = 0.50f; id(g_btn_dir) = -1; }
                 else if (nb <= 0.05f) { nb = 0.05f; id(g_btn_dir) = 1; }
                 id(g_bl) = nb;
+                id(g_bl_overlay_until) = nowm + 1600;
                 auto call = id(backlight).turn_on();
                 call.set_brightness(nb);
                 call.perform();
+                id(lcd).update();
                 ESP_LOGI("btn", "brightness %.0f%%", nb * 100.0f);
               }
             }
@@ -1165,10 +1258,10 @@ interval:
             auto t2 = id(ha_time).now();
             if (t2.is_valid() && occasion_for(t2.year, t2.month, t2.day_of_month).nlines > 0) off2 = 1;
             int m2 = (int) id(page_idx) - (4 + off2);
-            if (m2 < 0 || m2 >= 24) { r = 0.55f * lvl; g = 0.60f * lvl; b = 0.68f * lvl; }
-            else if (m2 < 6) { r = 0.176f * lvl; g = 0.831f * lvl; b = 0.749f * lvl; }
-            else if (m2 < 13) { r = 0.220f * lvl; g = 0.741f * lvl; b = 0.973f * lvl; }
-            else if (m2 < 19) { r = 0.961f * lvl; g = 0.620f * lvl; b = 0.043f * lvl; }
+            if (m2 < 0 || m2 >= 25) { r = 0.55f * lvl; g = 0.60f * lvl; b = 0.68f * lvl; }
+            else if (m2 < 7) { r = 0.176f * lvl; g = 0.831f * lvl; b = 0.749f * lvl; }
+            else if (m2 < 14) { r = 0.220f * lvl; g = 0.741f * lvl; b = 0.973f * lvl; }
+            else if (m2 < 20) { r = 0.961f * lvl; g = 0.620f * lvl; b = 0.043f * lvl; }
             else { r = 0.753f * lvl; g = 0.518f * lvl; b = 0.988f * lvl; }
             lvl = 1.0f;
           }
@@ -1185,6 +1278,7 @@ sensor:
             ESP_LOGI("panel", "credits %.2f", x);
             id(last_ha_ms) = millis();
             id(g_seen)[0] = millis();
+            id(g_cr_s) = x;
             if (id(led_fx_mode) == 1) { id(led_fx_mode) = 0; id(led_fx_until) = 0; }
   - platform: homeassistant
     id: s_total
@@ -1201,6 +1295,8 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[5] = millis();
+            if (id(s_total).has_state() && id(s_total).state > 0)
+              id(g_use_s) = x / id(s_total).state * 100.0f;
   - platform: homeassistant
     id: s_day
     entity_id: sensor.openrouter_spend_day
@@ -1208,6 +1304,7 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[1] = millis();
+            id(g_day_s) = x;
   - platform: homeassistant
     id: s_hour
     entity_id: sensor.openrouter_spend_hour
@@ -1215,6 +1312,7 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[2] = millis();
+            id(g_hour_s) = x;
   - platform: homeassistant
     id: s_week
     entity_id: sensor.openrouter_spend_week
@@ -1222,6 +1320,7 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[3] = millis();
+            id(g_week_s) = x;
   - platform: homeassistant
     id: s_month
     entity_id: sensor.openrouter_spend_month
@@ -1229,6 +1328,7 @@ sensor:
       then:
         - lambda: |-
             id(g_seen)[4] = millis();
+            id(g_month_s) = x;
   - platform: homeassistant
     id: s_outside
     entity_id: sensor.local_temp
