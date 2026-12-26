@@ -345,6 +345,10 @@ light:
     # Waveshare ESP32-C6-LCD-1.47 WS2812 is wired RGB order (not GRB like most strips): with
     # GRB the red-dominant scenes showed as green on the LED
     rgb_order: RGB
+    # ESPHome light components default to gamma_correct 2.8: our scenes are computed in linear
+    # 0..1, and 0.33^2.8 ~ 0.045 (~11/255) made the LED look OFF. Disable gamma so the values
+    # are sent as computed.
+    gamma_correct: 0
     chipset: ws2812
     name: RGB LED
     internal: true
