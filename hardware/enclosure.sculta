@@ -65,7 +65,7 @@ win_l   = aa_l + 2 * 0.25                # 32.85
 reb_w   = lcm_w + 0.6                    # 19.99
 reb_l   = lcm_l + 0.6                    # 36.88
 
-# --- Z stack (total 11.0 mm): back plate, PCB, 2.5 standoffs, 1.15 perspex slab, 1.45 LCD ---
+# --- Z stack (total 11.0 mm): back plate, PCB, 1.15 spacers, 2.5 perspex slab, 1.45 LCD ---
 z_back      = 1.0      # back cover plate (outer face z = 0)
 z_body0     = 1.0      # body sits on the back plate
 z_body1     = 9.5      # body top rim (under the bezel crown)

@@ -17,16 +17,18 @@ hole_dy = 20.32
 hole_in = 2.40
 
 # stack (matches enclosure.sculta): back plate 0..1.0; PCB 3.2..4.4 (components on its back);
-# brass standoffs 2.5 mm 4.4..6.9; perspex slab 1.15 mm 6.9..8.05; LCD 1.45 mm 8.05..9.50
+# 1.15 mm spacers 4.4..5.55; perspex slab 2.5 mm 5.55..8.05; LCD 1.45 mm 8.05..9.50
+# (5.10 = 1.15 + 2.5 perspex + 1.45 LCD above the PCB front, as on the drawing)
 persp_w = 18.9
 persp_l = 35.5
-persp_t = 1.15
+persp_t = 2.5
+spacer_h = 1.15
 z_pcb0 = 3.2
 z_pcb1 = 4.4
-z_persp0 = 6.9
-z_persp1 = 8.05
-z_lcd0 = 8.05
-z_lcd1 = 9.50
+z_persp0 = z_pcb1 + spacer_h
+z_persp1 = z_persp0 + persp_t
+z_lcd0 = z_persp1
+z_lcd1 = z_lcd0 + lcd_t
 
 hx  = 6.64          # far-end pair 13.28 mm apart (mechanical drawing)
 hx2 = 8.10          # USB-end pair ~16.2 mm apart (scaled from the drawing/photo, closer at the far end)
@@ -38,7 +40,7 @@ hole_xy = [[hx2, hy0], [-hx2, hy0], [hx, hy1], [-hx, hy1]]
 dev_pcb = extrude2d(rect2d(pcb_w, pcb_l, r = 2.2, segs = 8), z_pcb0, z_pcb1)
   | mat("pcb", color = (0.03, 0.22, 0.10), roughness = 0.6)
 
-# --- perspex backing slab under the LCD (1.15 mm), sitting on the 4 brass standoffs ---
+# --- perspex backing slab under the LCD (2.5 mm), on 1.15 mm spacers over the PCB ---
 dev_perspex = extrude2d(rect2d(persp_w, persp_l, r = 1.0, segs = 6), z_persp0, z_persp1)
   | mat("perspex", color = (0.78, 0.86, 0.92), roughness = 0.15, metallic = 0.0)
 
@@ -50,7 +52,7 @@ dev_screen = box(aa_w, aa_l, 0.08, at = [0, 0, z_lcd1 + 0.05])
   | mat("screen", color = (0.05, 0.35, 0.45), emissive = (0.05, 0.30, 0.42))
 
 # --- four brass standoffs (M2) between back plate inner face and the PCB ---
-dev_standoffs = cyl(1.80, 2.5, at = [[p[0], p[1], (z_pcb1 + z_persp0) / 2] for p in hole_xy])
+dev_standoffs = cyl(1.80, spacer_h, at = [[p[0], p[1], (z_pcb1 + z_persp0) / 2] for p in hole_xy])
   | mat("brass", color = (0.75, 0.58, 0.22), metallic = 0.9, roughness = 0.35)
 # M2 screws: counterbore head + short shank down to the standoff plane (no interpenetration)
 dev_screws = add([cyl(0.8, 0.6, at = [sx, sy, 1.1]) for (sx, sy) in hole_xy])
