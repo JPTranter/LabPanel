@@ -53,7 +53,7 @@ on show** · AI (teal) = breathing, and on AI BUDGET USED the breath speeds up w
 HomeLab (amber) = "lub-dub" heartbeat, UPS page shows charge colour (green/amber/red) ·
 markets = violet base tinted by the page's daily trend (green shimmer up, red down, violet flat).
 
-Special-day choreography (one animation per event, shown only while the greeting page is on screen; other pages keep their scenes): New Year = firework burst hopping colours ·
+Special-day choreography (one animation per event, shown on the greeting page, clock page and all five art pages; metric pages keep their scenes): New Year = firework burst hopping colours ·
 Australia Day = green/gold wave · Labour Day = amber calm breath · Good Friday = dim violet slow
 fade · Easter Saturday = candle flicker · Easter Sunday = pastel wave · Easter Monday = lilac
 hop-hop-pause · ANZAC = solemn deep poppy-red breathe · King's Birthday = purple/gold chase ·

@@ -1441,7 +1441,9 @@ interval:
           // the special-day choreography plays only while the greeting page itself is on screen
           // (page 1 on a special day); other pages keep their normal scenes
           int pg_top = (int) id(page_idx) % lp_total_pages(off_g);
-          bool occ_page = (off_g == 1 && pg_top == 1);
+          // the event choreography plays on the greeting page, the clock page and the art pages
+          // (non-metric pages) so it is actually seen; metric pages keep their group scenes
+          bool occ_page = (off_g == 1 && (pg_top == 1 || pg_top == 0 || lp_art_index(pg_top, off_g) >= 0));
 
           if ((hour >= 22 || hour < 7) && id(g_ui_mode) == 0) {
             id(rgb_led).turn_off().perform();
