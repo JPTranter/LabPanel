@@ -895,23 +895,23 @@ display:
               if (v >= 90.0f) warn_flag = true;
             }
             break;
-          case 20: label = "GOLD";
-            if (id(g_gold_p) > 0) money(id(g_gold_p)); break;
-          case 21: label = "SILVER";
-            if (id(g_silver_p) > 0) money(id(g_silver_p)); break;
-          case 22: label = "PLATINUM";
-            if (id(g_plat_p) > 0) money(id(g_plat_p)); break;
-          case 23: label = "BITCOIN";
-            if (id(g_btc_p) > 0) { snprintf(main_s, sizeof(main_s), "$%.0f", id(g_btc_p)); }
-            break;
-          case 24: label = "USD TO AUD";
+          case 20: label = "AUD TO USD";
             if (id(g_fx_p) > 0) snprintf(main_s, sizeof(main_s), "%.4f", id(g_fx_p));
+            break;
+          case 21: label = "GOLD";
+            if (id(g_gold_p) > 0) money(id(g_gold_p)); break;
+          case 22: label = "SILVER";
+            if (id(g_silver_p) > 0) money(id(g_silver_p)); break;
+          case 23: label = "PLATINUM";
+            if (id(g_plat_p) > 0) money(id(g_plat_p)); break;
+          case 24: label = "BITCOIN";
+            if (id(g_btc_p) > 0) { snprintf(main_s, sizeof(main_s), "$%.0f", id(g_btc_p)); }
             break;
         }
 
         // Page intro animation (1.2 s eased; full 110 kB framebuffer now, so nothing tears):
         // roll (m 0-4): money counts up | fill (5,6,9,12,14,16,18,19): bar at y 153 sweeps to value %
-        // rise (7,8,10,11,13,15,17,24): value settles below | ticker (20-23): slides in from the
+        // rise (7,8,10,11,13,15,17): value settles below | ticker (20-24, incl. AUD/USD): slides in from the
         // trend side + arrow pulses | alarm pulse: warn/crit value breathes.
         bool is_fill = (jp >= 4) && (p == 5 || p == 6 || p == 9 || p == 12 || p == 14 || p == 16 || p == 18 || p == 19);
         bool no_data = (main_s[0] == '-' && main_s[1] == '-' && main_s[2] == 0);
@@ -924,10 +924,10 @@ display:
           } else if (jp >= 4) {
             if (p <= 4) {
               money(av * ie);
-            } else if (p == 7 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15 || p == 17 || p == 24) {
+            } else if (p == 7 || p == 8 || p == 10 || p == 11 || p == 13 || p == 15 || p == 17) {
               ady = (int) ((1.0f - ie) * 24.0f);
-            } else if (p >= 20 && p <= 23) {
-              float d0 = p == 20 ? id(g_gold_d) : (p == 21 ? id(g_silver_d) : (p == 22 ? id(g_plat_d) : id(g_btc_d)));
+            } else if (p >= 20 && p <= 24) {
+              float d0 = p == 20 ? id(g_fx_d) : (p == 21 ? id(g_gold_d) : (p == 22 ? id(g_silver_d) : (p == 23 ? id(g_plat_d) : id(g_btc_d))));
               ady = (int) ((1.0f - ie) * 26.0f * (d0 > 0.05f ? 1.0f : (d0 < -0.05f ? -1.0f : 0.0f)));
             }
           }
@@ -1028,9 +1028,10 @@ display:
             it.filled_rectangle(16, 153, fillw, 5, fillc);
         }
 
-        // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review)
-        if (p >= 20 && p <= 23) {
-          float d = p == 20 ? id(g_gold_d) : (p == 21 ? id(g_silver_d) : (p == 22 ? id(g_plat_d) : id(g_btc_d)));
+        // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review).
+        // AUD->USD (page 20) carries the same trend-vs-previous-day arrow as the metals and BTC.
+        if (p >= 20 && p <= 24) {
+          float d = p == 20 ? id(g_fx_d) : (p == 21 ? id(g_gold_d) : (p == 22 ? id(g_silver_d) : (p == 23 ? id(g_plat_d) : id(g_btc_d))));
           Color up_c(74, 222, 128), dn_c(248, 113, 113);
           // Intro: the arrow pulses twice (grows about its centre). It sits wholly in the top
           // band (rows 10-31 < 86), so its redraw does not cross the band seam.

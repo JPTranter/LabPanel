@@ -29,11 +29,11 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 17 | HOMELAB | HOMELAB CPU | `37°` | `sensor.homelab_cpu_temp` | Home-lab host CPU temperature | amber ≥ 70 °C, red ≥ 80 °C |
 | 18 | HOMELAB | ECOFLOW BATT | `99%` | `sensor.ecoflow_river_3_plus_…_charge_level` | EcoFlow River 3 Plus battery charge | bar: green ≥ 30 %, amber < 30 %, red < 15 % |
 | 19 | HOMELAB | SD CARD USED | `0%` | `sd_raw` component (FAT volume used/total) | Share of the SD card used by the art cache | amber ≥ 90 %; never stale |
-| 20 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz | trend arrow |
-| 21 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz | trend arrow |
-| 22 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz | trend arrow |
-| 23 | MARKETS | BITCOIN | `$49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
-| 24 | MARKETS | USD TO AUD | `1.5345` | feed `fx` (frankfurter.app, ECB) | 1 USD in AUD, 4 decimals; other pages stay USD | trend arrow |
+| 20 | MARKETS | AUD TO USD | `0.6517` | feed `fx` (frankfurter.app `from=AUD&to=USD`, ECB) | 1 AUD in USD, 4 decimals; other pages stay USD | trend arrow vs previous day (feed `fx.d`), same as BTC; first day d = 0 |
+| 21 | MARKETS | GOLD | `$3637` | feed `gold` (gold-api.com XAU) | Gold spot, USD/oz | trend arrow |
+| 22 | MARKETS | SILVER | `$43` | feed `silver` (gold-api.com XAG) | Silver spot, USD/oz | trend arrow |
+| 23 | MARKETS | PLATINUM | `$1385` | feed `platinum` (gold-api.com XPT) | Platinum spot, USD/oz | trend arrow |
+| 24 | MARKETS | BITCOIN | `49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
 | page 25 | ART | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Daily sci-fi landscape + older art synced from the NAS | 6 s dwell, static |
 
 ## Values that survive a reboot

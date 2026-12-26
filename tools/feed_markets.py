@@ -33,9 +33,9 @@ def btc():
 
 
 def fx():
-    """USD -> AUD rate (ECB reference rates via frankfurter.app, free, no key)."""
-    d = get_json("https://api.frankfurter.app/latest?from=USD&to=AUD")
-    return float(d["rates"]["AUD"])
+    """AUD -> USD rate (ECB reference rates via frankfurter.app, free, no key)."""
+    d = get_json("https://api.frankfurter.app/latest?from=AUD&to=USD")
+    return float(d["rates"]["USD"])
 
 
 def ai_budget():
@@ -121,7 +121,9 @@ def main():
     feed["btc"] = {"p": round(btc_p, 0), "d": round(btc_chg, 2)}
     try:
         rate = fx()
-        feed["fx"] = {"p": round(rate, 4), "d": trend("fx", rate)}
+        # state key "audusd" is new: the old "fx" series was USD->AUD (inverted), so a fresh
+        # key starts the trend cleanly instead of comparing across the inversion
+        feed["fx"] = {"p": round(rate, 4), "d": trend("audusd", rate)}
     except Exception as e:
         print("fx fetch failed:", e)
     try:
