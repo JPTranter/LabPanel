@@ -124,12 +124,12 @@ back = back | add(_back_skirt)
 back = back | cut(box(15.0, 4.0, 5.0, at = [0, -L / 2 + 1.0, 4.9]))
 # BOOT button flexure in the back plate: outside pocket leaves a 0.4 mm flexible membrane with a
 # nub on the inside that presses the button (button on the PCB back, ~7.3 mm from the USB end)
-btn_x = 6.8
+btn_x = -6.8
 btn_y = -(pcb_l / 2) + 7.3
 back = back | cut(extrude2d(rect2d(5.6, 5.6, r = 1.2, segs = 6), -0.1, 1.0, plane = "xy") | move(btn_x, btn_y, 0))
 back = back | add(cyl(1.1, 1.5, at = [btn_x, btn_y, z_back + 0.75]))
 # RESET pinhole through the back plate over the RST button (paper clip), other side of the USB-C
-rst_x = -6.8
+rst_x = 6.8
 back = back | cut(cyl(0.9, 4.0, at = [rst_x, btn_y, z_back - 0.5]))
 # four counterbored M2 screw holes through the back plate into the board's brass standoffs
 back = back | cut(cyl(1.15, 4.0, at = [[hx, hy0, 1.0], [-hx, hy0, 1.0], [hx, hy1, 1.0], [-hx, hy1, 1.0]]))
