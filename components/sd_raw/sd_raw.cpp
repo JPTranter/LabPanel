@@ -306,6 +306,34 @@ size_t SdRawComponent::file_size(const std::string &name) {
   return (size_t) st.st_size;
 }
 
+bool SdRawComponent::avg_color(const std::string &name, uint8_t *r, uint8_t *g, uint8_t *b) {
+  if (!this->mounted_)
+    return false;
+  FILE *f = fopen(this->path_(name).c_str(), "rb");
+  if (f == nullptr)
+    return false;
+  uint64_t sr = 0, sg = 0, sb = 0, n = 0;
+  uint8_t row[320 * 2];
+  for (int y = 0; y < 172; y += 4) {
+    if (fseek(f, (long) y * 640, SEEK_SET) != 0 || fread(row, 1, sizeof(row), f) != sizeof(row))
+      break;
+    for (int x = 0; x < 320; x++) {
+      uint16_t v = (uint16_t) row[x * 2] | ((uint16_t) row[x * 2 + 1] << 8);
+      sr += (v >> 11) & 0x1F;
+      sg += (v >> 5) & 0x3F;
+      sb += v & 0x1F;
+      n++;
+    }
+  }
+  fclose(f);
+  if (n == 0)
+    return false;
+  *r = (uint8_t) ((sr * 255 / n) / 31);
+  *g = (uint8_t) ((sg * 255 / n) / 63);
+  *b = (uint8_t) ((sb * 255 / n) / 31);
+  return true;
+}
+
 int SdRawComponent::ensure_free(float min_free_pct) {
   if (!this->mounted_)
     return 0;

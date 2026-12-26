@@ -387,7 +387,7 @@ number:
     max_value: 50
     step: 1
     optimistic: true
-    initial_value: 8
+    initial_value: 10
     restore_value: true
 
 globals:
@@ -430,6 +430,19 @@ globals:
   - id: g_ui_sel
     type: int
     initial_value: "0"
+  # Average colour of the art picture currently displayed (drives the 'art' LED ambient scene)
+  - id: g_art_col_name
+    type: std::string
+    initial_value: '""'
+  - id: g_art_cr
+    type: int
+    initial_value: "120"
+  - id: g_art_cg
+    type: int
+    initial_value: "120"
+  - id: g_art_cb
+    type: int
+    initial_value: "120"
   - id: g_fx_p
     type: float
     initial_value: "0"
@@ -689,7 +702,15 @@ display:
         // Art page: full-bleed cached picture from the SD card, static (the owner does not want
         // motion on the picture). labpanel_blit_raw reads the .rgb row by row.
         if (id(g_art_name).size() > 0 && labpanel_blit_raw(it, id(sd_card), id(g_art_name))) {
-          // done
+          // Sample the picture's average colour once per picture: the LED ambient scene takes
+          // that colour while the art page is shown.
+          if (id(g_art_col_name) != id(g_art_name)) {
+            uint8_t ar = 120, ag = 120, ab = 120;
+            if (id(sd_card).avg_color(id(g_art_name), &ar, &ag, &ab)) {
+              id(g_art_cr) = ar; id(g_art_cg) = ag; id(g_art_cb) = ab;
+            }
+            id(g_art_col_name) = id(g_art_name);
+          }
         } else if (id(g_art_name).size() > 0) {
           it.printf(164, 60, id(f_label), unit_col, TextAlign::TOP_CENTER, "ART ERROR");
         } else {
@@ -1213,20 +1234,23 @@ interval:
                   id(g_btn_last) = nowm + 220;   // first 5 % step after a short pause
                 } else if (nowm >= id(g_btn_last)) {
                   id(g_btn_last) = nowm + 220;
+                  // every step lands on a multiple of 5 %: target = nearest 5 % of (current +/- 5)
+                  auto snap5 = [](float v) { return roundf(v / 5.0f) * 5.0f; };
                   if (id(g_ui_sel) == 0) {
-                    float nb = id(g_bl) + id(g_btn_dir) * 0.05f;
-                    if (nb >= 0.50f) { nb = 0.50f; id(g_btn_dir) = -1; }
-                    else if (nb <= 0.05f) { nb = 0.05f; id(g_btn_dir) = 1; }
+                    float tgt = snap5(id(g_bl) * 100.0f + id(g_btn_dir) * 5.0f);
+                    if (tgt >= 50.0f) { tgt = 50.0f; id(g_btn_dir) = -1; }
+                    else if (tgt <= 5.0f) { tgt = 5.0f; id(g_btn_dir) = 1; }
+                    float nb = tgt / 100.0f;
                     id(g_bl) = nb;
                     auto call = id(backlight).turn_on();
                     call.set_brightness(nb);
                     call.perform();
                   } else {
-                    float nv = id(led_level).state + id(g_btn_dir) * 5.0f;
-                    if (nv >= 50.0f) { nv = 50.0f; id(g_btn_dir) = -1; }
-                    else if (nv <= 0.0f) { nv = 0.0f; id(g_btn_dir) = 1; }
+                    float tgt = snap5(id(led_level).state + id(g_btn_dir) * 5.0f);
+                    if (tgt >= 50.0f) { tgt = 50.0f; id(g_btn_dir) = -1; }
+                    else if (tgt <= 0.0f) { tgt = 0.0f; id(g_btn_dir) = 1; }
                     auto lc = id(led_level).make_call();
-                    lc.set_value(nv);
+                    lc.set_value(tgt);
                     lc.perform();
                   }
                   id(lcd).update();
@@ -1251,8 +1275,8 @@ interval:
           float ph = millis() / 1000.0f;
           float r = 0, g = 0, b = 0;
           float lvl = id(led_level).state / 100.0f;
-          int fx = FX_NONE;
-          if (t.is_valid()) fx = occasion_for(t.year, t.month, t.day_of_month).effect;
+          int occ_today = OCC_NONE;
+          if (t.is_valid()) occ_today = occasion_for(t.year, t.month, t.day_of_month).occ;
 
           if (hour >= 22 || hour < 7) {
             id(rgb_led).turn_off().perform();
@@ -1267,37 +1291,74 @@ interval:
           if (id(s_pvetemp).has_state() && id(s_pvetemp).state >= 80.0f) crit = true;
           if (id(s_eco).has_state() && id(s_eco).state < 15.0f) crit = true;
 
-          if (fx == FX_XMAS) {
+          // ── Special-day LED choreography: one animation per event, chosen from the occasion
+          //    (not the colour group) so every day type looks and feels different.
+          if (occ_today == 11) {                     // CHRISTMAS: red / green tinsel alternation
             if (((int)(ph * 2.0f)) % 2 == 0) { r = 1.0f; } else { g = 0.75f; }
             lvl = 0.35f;
-          } else if (fx == FX_EASTER) {
-            r = 0.55f + 0.35f * sinf(ph * 1.3f);
-            g = 0.60f + 0.30f * sinf(ph * 1.3f + 2.1f);
-            b = 0.75f + 0.25f * sinf(ph * 1.3f + 4.2f);
+          } else if (occ_today == 1) {              // NEW YEAR: firework burst, colour hops each second
+            float c = fmodf(ph * 0.5f, 1.0f);
+            float env = expf(-5.0f * c);            // sharp flash then dark gap
+            int hue = ((int)(ph * 0.5f)) % 4;
+            float br = 0.15f + 0.85f * env;
+            if (hue == 0) { r = 1.0f * br; g = 0.78f * br; }
+            else if (hue == 1) { r = 0.25f * br; g = 0.90f * br; b = 1.0f * br; }
+            else if (hue == 2) { r = 1.0f * br; g = 0.30f * br; b = 0.45f * br; }
+            else { r = 0.85f * br; g = 0.40f * br; b = 1.0f * br; }
+            lvl = 0.40f;
+          } else if (occ_today == 2) {              // AUSTRALIA DAY: green and gold slow wave
+            float w = 0.5f + 0.5f * sinf(ph * 1.8f);
+            r = 1.0f * w; g = 0.82f * (0.55f + 0.45f * (1.0f - w)); b = 0.05f;
+            lvl = 0.32f;
+          } else if (occ_today == 3) {              // LABOUR DAY: hard-hat amber, steady calm breath
+            float p = 0.55f + 0.40f * sinf(ph * 1.2f);
+            r = 1.0f * p; g = 0.76f * p; b = 0.10f * p;
+            lvl = 0.32f;
+          } else if (occ_today == 4) {              // GOOD FRIDAY: solemn dim violet, very slow fade
+            float p = 0.35f + 0.30f * sinf(ph * 0.45f);
+            r = 0.32f * p; g = 0.24f * p; b = 0.62f * p;
+            lvl = 0.30f;
+          } else if (occ_today == 5) {              // EASTER SATURDAY: paschal candle flame flicker
+            float fl = 0.70f + 0.30f * sinf(ph * 7.0f) * sinf(ph * 2.1f);
+            r = 1.0f * fl; g = 0.62f * fl; b = 0.16f * fl;
+            lvl = 0.30f;
+          } else if (occ_today == 6) {              // EASTER SUNDAY: pastel spring wave
+            r = 0.55f + 0.35f * sinf(ph * 1.1f);
+            g = 0.60f + 0.30f * sinf(ph * 1.1f + 2.1f);
+            b = 0.75f + 0.25f * sinf(ph * 1.1f + 4.2f);
             lvl = 0.28f;
-          } else if (fx == FX_NEWYEAR) {
-            float h = fmodf(ph * 1.5f, 1.0f) * 6.0f;
-            int seg = (int)h;
-            float f = h - seg, q = 1.0f - f;
-            switch (seg % 6) {
-              case 0: r = 1; g = f; break;
-              case 1: r = q; g = 1; break;
-              case 2: g = 1; b = f; break;
-              case 3: g = q; b = 1; break;
-              case 4: r = f; b = 1; break;
-              default: r = 1; b = q; break;
-            }
-            lvl = 0.35f;
-          } else if (fx == FX_BDAY) {
-            float fl = 0.75f + 0.25f * sinf(ph * 9.0f) * sinf(ph *2.3f);
+          } else if (occ_today == 7) {              // EASTER MONDAY: bunny hop-hop-pause (lilac)
+            float hop = fmodf(ph, 1.1f);
+            float p = (hop < 0.15f) ? 1.0f : ((hop > 0.30f && hop < 0.45f) ? 0.8f : 0.12f);
+            r = 0.82f * p; g = 0.74f * p; b = 1.0f * p;
+            lvl = 0.30f;
+          } else if (occ_today == 8) {              // ANZAC DAY: solemn poppy red, slow deep breathe
+            float p = 0.30f + 0.25f * sinf(ph * 0.9f);
+            r = 0.95f * p; g = 0.12f * p; b = 0.12f * p;
+            lvl = 0.28f;
+          } else if (occ_today == 9) {              // KING'S BIRTHDAY: purple and gold royal chase
+            float w = 0.5f + 0.5f * sinf(ph * 1.4f);
+            r = (0.55f + 0.45f * w); g = (0.20f + 0.60f * w); b = (0.85f - 0.65f * w);
+            lvl = 0.32f;
+          } else if (occ_today == 10) {             // MELBOURNE CUP: gold shimmer with turf green blink
+            float sh = 0.55f + 0.45f * sinf(ph * 6.0f) * sinf(ph * 1.7f);
+            if (fmodf(ph, 2.6f) > 2.3f) { r = 0.05f; g = 0.85f; b = 0.25f; }  // occasional green turf flash
+            else { r = 1.0f * sh; g = 0.80f * sh; b = 0.14f * sh; }
+            lvl = 0.34f;
+          } else if (occ_today == 12) {             // BOXING DAY: red gift glow with gold sparkles
+            float sp = 0.5f + 0.5f * sinf(ph * 5.0f) * sinf(ph * 2.3f);
+            float pulse = 0.55f + 0.25f * sinf(ph * 1.1f);
+            r = 1.0f * pulse;
+            g = 0.22f * pulse + 0.55f * sp;
+            b = 0.22f * pulse + 0.15f * sp;
+            lvl = 0.32f;
+          } else if (occ_today == 13 || occ_today == 14) {   // BIRTHDAY: candle flame flicker
+            float fl = 0.75f + 0.25f * sinf(ph * 9.0f) * sinf(ph * 2.3f);
             r = 1.0f; g = 0.55f * fl; b = 0.22f * fl;
             lvl = 0.32f;
-          } else if (fx == FX_ANNIV) {
+          } else if (occ_today == 15) {             // ANNIVERSARY: pink heartbeat glow
             float pu = 0.65f + 0.35f * sinf(ph * 0.8f);
             r = 1.0f * pu; g = 0.55f * pu; b = 0.62f * pu;
-            lvl = 0.30f;
-          } else if (fx == FX_HOLIDAY) {
-            if (((int)(ph * 1.5f)) % 2 == 0) { r = 0.95f; g = 0.80f; } else { g = 0.80f; }
             lvl = 0.30f;
           } else if (crit) {
             // critical alert: red pulse, 1.5 s period, any page
@@ -1314,17 +1375,70 @@ interval:
             if (((int)ph) % 2 == 0) { r = 1.0f; g = 0.60f; }
             lvl = 0.30f;
           } else {
-            // LED mirrors the group of the current metric page; non-metric pages (clock, sunrise,
-            // sunset, weather, art) get a dim neutral white.
+            // ── Creative ambient LED scenes: each page has its own behaviour, not just a colour.
+            //    Every scene multiplies by the user's LED level (lvl).
             int off2 = 0;
             auto t2 = id(ha_time).now();
             if (t2.is_valid() && occasion_for(t2.year, t2.month, t2.day_of_month).nlines > 0) off2 = 1;
-            int m2 = (int) id(page_idx) - (4 + off2);
-            if (m2 < 0 || m2 >= 25) { r = 0.55f * lvl; g = 0.60f * lvl; b = 0.68f * lvl; }
-            else if (m2 < 7) { r = 0.176f * lvl; g = 0.831f * lvl; b = 0.749f * lvl; }
-            else if (m2 < 14) { r = 0.220f * lvl; g = 0.741f * lvl; b = 0.973f * lvl; }
-            else if (m2 < 20) { r = 0.961f * lvl; g = 0.620f * lvl; b = 0.043f * lvl; }
-            else { r = 0.753f * lvl; g = 0.518f * lvl; b = 0.988f * lvl; }
+            int totalp = 30 + off2;
+            int pg2 = (int) id(page_idx) % totalp;
+            int m2 = pg2 - (4 + off2);
+            if (pg2 == 0) {
+              // clock: slow candle-white breath (1 breath / 4 s)
+              float p = 0.55f + 0.30f * sinf(ph * 1.57f);
+              r = g = b = 0.92f * p;
+            } else if (pg2 == 1 + off2) {
+              // sunrise: warm glow swelling up and down
+              float p = 0.35f + 0.45f * (0.5f + 0.5f * sinf(ph * 0.8f - 1.57f));
+              r = 1.0f * p + 0.15f; g = 0.55f * p; b = 0.12f * p;
+            } else if (pg2 == 2 + off2) {
+              // sunset: ember glow slowly fading
+              float p = 0.30f + 0.35f * (0.5f + 0.5f * sinf(ph * 0.6f + 1.57f));
+              r = 1.0f * p; g = 0.28f * p; b = 0.05f * p;
+            } else if (pg2 == 3 + off2) {
+              // weather page: drifting sky-blue wave
+              float p = 0.50f + 0.35f * sinf(ph * 1.0f);
+              r = 0.20f * p; g = 0.65f * p; b = 1.0f * p;
+            } else if (m2 >= 25) {
+              // art page: glow in the average colour of the picture on show
+              float p = 0.55f + 0.30f * sinf(ph * 0.7f);
+              r = (id(g_art_cr) / 255.0f) * p; g = (id(g_art_cg) / 255.0f) * p; b = (id(g_art_cb) / 255.0f) * p;
+            } else if (m2 < 7) {
+              // AI: teal breathing; on the BUDGET page the breath speeds up with budget use
+              // (6 s period at 0 % -> 1.5 s at 100 %), a mood ring for the daily limit
+              float period = 6.0f;
+              if (m2 == 6) {
+                float u = fminf(1.0f, fmaxf(0.0f, id(g_aibud_pct) / 100.0f));
+                period = 6.0f - 4.5f * u;
+              }
+              float p = 0.45f + 0.40f * sinf(ph * 6.2831853f / period);
+              r = 0.176f * p; g = 0.831f * p; b = 0.749f * p;
+            } else if (m2 < 14) {
+              // weather metrics: slow blue drift, phase offset per page
+              float p = 0.45f + 0.35f * sinf(ph * 0.9f + (float) m2);
+              r = 0.22f * p; g = 0.74f * p; b = 0.97f * p;
+            } else if (m2 < 20) {
+              // HomeLab: amber double-beat heartbeat (lub-dub, 1.2 s); the EcoFlow page takes
+              // the charge colour instead (green healthy / amber low / red critical)
+              float beat = fmodf(ph, 1.2f);
+              float p = (beat < 0.12f) ? 1.0f : ((beat > 0.28f && beat < 0.40f) ? 0.75f : 0.16f);
+              if (m2 == 18 && id(s_eco).has_state()) {
+                float v = id(s_eco).state;
+                if (v < 15.0f) { r = 1.0f * p; }
+                else if (v < 30.0f) { r = 1.0f * p; g = 0.62f * p; }
+                else { r = 0.25f * p; g = 0.95f * p; b = 0.35f * p; }
+              } else {
+                r = 0.961f * p; g = 0.620f * p; b = 0.043f * p;
+              }
+            } else {
+              // markets: violet base tinted by the page's daily trend — green shimmer when up,
+              // red when down, steady violet when flat
+              float p = 0.42f + 0.26f * sinf(ph * 1.3f);
+              float d = m2 == 20 ? id(g_fx_d) : (m2 == 21 ? id(g_gold_d) : (m2 == 22 ? id(g_silver_d) : (m2 == 23 ? id(g_plat_d) : id(g_btc_d))));
+              if (d > 0.05f) { r = 0.35f * p * (0.5f + 0.5f * sinf(ph * 3.0f)); g = 0.95f * p; b = 0.50f * p; }
+              else if (d < -0.05f) { r = 0.98f * p; g = 0.25f * p; b = 0.28f * p; }
+              else { r = 0.75f * p; g = 0.52f * p; b = 0.99f * p; }
+            }
             lvl = 1.0f;
           }
           id(rgb_led).turn_on().set_rgb(r * lvl, g * lvl, b * lvl).set_brightness(1.0f).perform();

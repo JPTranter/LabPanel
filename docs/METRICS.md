@@ -36,6 +36,29 @@ Group = left stripe colour and bottom bar: teal **AI** (0–6), sky **WEATHER** 
 | 24 | MARKETS | BITCOIN | `49766` | feed `btc` (CoinGecko) | Bitcoin price, USD | 24 h change, trend arrow |
 | page 25 | ART | — | picture | SD-card raw cache synced from NAS via HA `/local/labpanel/cache/` | Daily sci-fi landscape + older art synced from the NAS | 6 s dwell, static |
 
+## RGB status LED behaviour
+
+The LED (GPIO8) is off 22:00–07:00 and otherwise plays a scene per page at the user LED level,
+with this priority: special-day choreography → critical alert → refresh/tap flash → HA link lost →
+page scene.
+
+Page scenes: clock = slow candle-white breath · sunrise = warm glow swelling · sunset = ember
+fading · weather page = drifting sky-blue wave · **art = glow in the average colour of the picture
+on show** · AI (teal) = breathing, and on AI BUDGET USED the breath speeds up with budget use
+(6 s period at 0 % → 1.5 s at 100 %) · weather metrics = slow blue drift, phase per page ·
+HomeLab (amber) = "lub-dub" heartbeat, EcoFlow page shows charge colour (green/amber/red) ·
+markets = violet base tinted by the page's daily trend (green shimmer up, red down, violet flat).
+
+Special-day choreography (one animation per event): New Year = firework burst hopping colours ·
+Australia Day = green/gold wave · Labour Day = amber calm breath · Good Friday = dim violet slow
+fade · Easter Saturday = candle flicker · Easter Sunday = pastel wave · Easter Monday = lilac
+hop-hop-pause · ANZAC = solemn deep poppy-red breathe · King's Birthday = purple/gold chase ·
+Melbourne Cup = gold shimmer with turf-green flash · Christmas = red/green tinsel alternation ·
+Boxing Day = red glow with gold sparkle · birthdays = candle flicker · anniversary = pink pulse.
+
+Brightness editing snaps every step to the nearest multiple of 5 % (LCD 5–50 %, LED 0–50 %);
+the LED default is 10 %.
+
 ## Values that survive a reboot
 
 - Brightness: `g_bl` is a flash-restored global; boot turns the backlight on at the restored level

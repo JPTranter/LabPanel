@@ -47,6 +47,9 @@ class SdRawComponent : public Component {
   // Delete the oldest dated files (.rgb + .jpg pairs, lexicographic = chronological) until the
   // card has at least min_free_pct percent free. Returns the number of files removed.
   int ensure_free(float min_free_pct);
+  // Average colour (0-255 RGB) of a cached .rgb picture (sampled: every 4th row), for the 'art'
+  // LED ambient scene. Returns false when the file is missing.
+  bool avg_color(const std::string &name, uint8_t *r, uint8_t *g, uint8_t *b);
 
   // List the *.rgb files in art/ (names only). Returns the count.
   int list_files(std::vector<std::string> *out);
