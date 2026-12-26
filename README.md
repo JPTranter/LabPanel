@@ -87,7 +87,10 @@ One button on GPIO9:
 ### Changing the brightness (Brightness UI)
 
 1. **Hold the button** on any page for about half a second. The `BRIGHTNESS` screen opens with
-   two rows:
+   two rows. The very first time (and then as a reminder after 1 hour, after 2 hours, and
+   thereafter at most once a day) a short help page appears first — `HOLD = CHANGE VALUE`,
+   `CLICK = PICK LCD / LED`, `2X CLICK = SAVE + EXIT`; a single click clears it. The schedule is
+   stored in flash, so reboots do not reset it.
    - **LCD** — the screen backlight, 0–100 % (Waveshare notes warn that >50 % for long periods can
      stress the panel; the default stays 30 %).
    - **LED** — the RGB status LED brightness, 0–100 %.

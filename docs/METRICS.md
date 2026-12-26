@@ -124,6 +124,9 @@ holding stops at the extremes and each new hold reverses direction.
   anniversary = heart. Every greeting shows its icon above the text: 2-line greetings use the
   44 px face, 3-line greetings (Australia Day, King's Birthday, Melbourne Cup, birthdays) use the
   38 px face with a tighter 38 px step so icon + 3 lines fit the 172 px panel.
+- Brightness UI help: shown on the first open, then suppressed for 1 h, then 2 h, then at most
+  once a day thereafter (count + last-show epoch are flash-restored); a single click clears the
+  help without changing the selection.
 - Button: click = next page · double = page 1 · triple = refresh HA data · hold ≥ 0.6 s (any page)
   = open the **Brightness UI**: two rows, LCD (screen backlight 0–100 %) and LED (RGB status LED
   level 0–100 %). In the UI: click toggles the selected row · hold ramps the selected value up or

@@ -363,7 +363,7 @@ font:
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_lbl2
     size: 24
-    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+!"
+    glyphs: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $.,:%°-+!=/"
   - file: fonts/ChakraPetch-Bold.ttf
     id: f_value
     size: 92
@@ -441,6 +441,19 @@ globals:
     initial_value: "0"
   - id: g_ui_sel
     type: int
+    initial_value: "0"
+  # Brightness-UI help reminder: shown on first open, then after 1 h, then 2 h, then at most once
+  # a day. Count + last-show epoch are flash-restored so reboots do not reset the schedule.
+  - id: g_help_show
+    type: int
+    initial_value: "0"
+  - id: g_help_cnt
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: g_help_last
+    type: uint32_t
+    restore_value: true
     initial_value: "0"
   # Average colour of the art picture currently displayed (drives the 'art' LED ambient scene)
   - id: g_art_col_name
@@ -623,6 +636,7 @@ binary_sensor:
                 call.set_brightness(id(g_bl));
                 call.perform();
                 id(g_ui_mode) = 0;
+                id(g_help_show) = 0;
                 id(last_adv_ms) = millis();
                 id(led_fx_mode) = 2;
                 id(led_fx_until) = millis() + 400;
@@ -642,7 +656,13 @@ binary_sensor:
         then:
           - logger.log: "button: single click - next page / toggle brightness row"
           - lambda: |-
-              if (id(g_ui_mode) == 1) {   // toggle LCD / LED selection
+              if (id(g_ui_mode) == 1) {
+                if (id(g_help_show)) {     // click closes the help first, no selection change
+                  id(g_help_show) = 0;
+                  ESP_LOGI("btn", "brightness help closed");
+                  return;
+                }
+                // toggle LCD / LED selection
                 id(g_ui_sel) = 1 - id(g_ui_sel);
                 ESP_LOGI("btn", "brightness select %s", id(g_ui_sel) == 0 ? "LCD" : "LED");
                 return;
@@ -699,6 +719,14 @@ display:
         Color ui_sel_c(255, 214, 102), ui_dim(148, 163, 184), ui_box(45, 55, 72);
         it.filled_rectangle(0, 0, 6, 172, ui_sel_c);
         it.printf(16, 6, id(f_label), ui_dim, TextAlign::TOP_LEFT, "BRIGHTNESS");
+        if (id(g_help_show)) {
+          // first-use help; the next single click clears it (and does not change the selection)
+          it.printf(16, 50, id(f_lbl2), fg, TextAlign::TOP_LEFT, "HOLD = CHANGE VALUE");
+          it.printf(16, 80, id(f_lbl2), fg, TextAlign::TOP_LEFT, "CLICK = PICK LCD / LED");
+          it.printf(16, 110, id(f_lbl2), fg, TextAlign::TOP_LEFT, "2X CLICK = SAVE + EXIT");
+          it.printf(16, 142, id(f_lbl2), ui_sel_c, TextAlign::TOP_LEFT, "CLICK TO CLOSE HELP");
+          return;
+        }
         int lcd_pct = (int) lroundf(id(g_bl) * 100.0f);
         int led_pct = (int) lroundf(id(led_level).state);
         char ub[8];
@@ -1325,6 +1353,19 @@ interval:
                   id(g_btn_ramped) = 2;   // opened: this press must not ramp or flip direction
                   id(g_ui_mode) = 1;
                   id(g_ui_sel) = 0;
+                  // help reminder schedule: first open, then 1 h, then 2 h, then <= once a day
+                  {
+                    int c = id(g_help_cnt);
+                    uint32_t cd = c >= 3 ? 86400UL : (c == 2 ? 7200UL : 3600UL);
+                    auto th = id(ha_time).now();
+                    uint32_t nowsec = th.is_valid() ? (uint32_t) th.timestamp : 0;
+                    if (c == 0 || nowsec == 0 || id(g_help_last) == 0 || nowsec - id(g_help_last) >= cd) {
+                      id(g_help_show) = 1;
+                      id(g_help_cnt) = c + 1;
+                      if (nowsec != 0) id(g_help_last) = nowsec;
+                      ESP_LOGI("btn", "brightness help shown (count %d)", (int) id(g_help_cnt));
+                    }
+                  }
                   id(lcd).update();
                   ESP_LOGI("btn", "brightness UI open");
                 }
