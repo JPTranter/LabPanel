@@ -1015,8 +1015,11 @@ display:
                 ESP_LOGI("uv", "UV BOM %.1f / SKY %.1f (ha %d)", bom, sky, (int) id(s_uv_ha).has_state());
                 if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
                 else snprintf(main_s, sizeof(main_s), "%.1f", v);
-                if (bom > 0.0f && sky > 0.0f)
-                  snprintf(suf_s, sizeof(suf_s), "/ %.1f", sky);
+                if (bom > 0.0f && sky > 0.0f) {
+                  // no trailing ".0" on the sky value either (house rule)
+                  if (fabsf(sky - roundf(sky)) < 0.05f) snprintf(suf_s, sizeof(suf_s), "/ %.0f", sky);
+                  else snprintf(suf_s, sizeof(suf_s), "/ %.1f", sky);
+                }
                 if (v >= 8.0f) warn_flag = true;
                 if (v >= 11.0f) crit_flag = true;
               }
