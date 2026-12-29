@@ -926,13 +926,35 @@ display:
             now.strftime(suf_s, sizeof(suf_s), ":%S");
           }
         } else if (jp == 1 || jp == 2) {
-          // sunrise / sunset: HH:MM sliced out of the HA ISO timestamp (same +11:00 zone as the panel)
+          // sunrise / sunset: HA delivers the BoM timestamps as UTC ISO 8601 with offset
+          // (e.g. 2026-12-28T18:58:10+00:00). Normalise the stamp to UTC using its own offset,
+          // then add the panel's current local offset (derived from now vs gmtime) so AEDT/AEST
+          // and DST are handled without hard-coding +11:00.
           label = jp == 1 ? "SUNRISE" : "SUNSET";
           bool have = jp == 1 ? id(t_sunrise).has_state() : id(t_sunset).has_state();
           const std::string &iso = jp == 1 ? id(t_sunrise).state : id(t_sunset).state;
           size_t tp = iso.find('T');
-          if (have && tp != std::string::npos && iso.size() >= tp + 6)
-            snprintf(main_s, sizeof(main_s), "%s", iso.substr(tp + 1, 5).c_str());
+          if (have && tp != std::string::npos && iso.size() >= tp + 9) {
+            int mins = ((iso[tp + 1] - '0') * 10 + (iso[tp + 2] - '0')) * 60
+                     + (iso[tp + 4] - '0') * 10 + (iso[tp + 5] - '0');
+            size_t op = iso.find_first_of("+-", tp + 9);
+            int iso_off = 0;
+            if (op != std::string::npos && iso.size() >= op + 6) {
+              iso_off = ((iso[op + 1] - '0') * 10 + (iso[op + 2] - '0')) * 60
+                      + (iso[op + 4] - '0') * 10 + (iso[op + 5] - '0');
+              if (iso[op] == '-') iso_off = -iso_off;
+            }
+            time_t tnow = now.timestamp;
+            struct tm gmt;
+            gmtime_r(&tnow, &gmt);
+            int panel_off = (now.hour * 60 + now.minute) - (gmt.tm_hour * 60 + gmt.tm_min);
+            if (panel_off > 720) panel_off -= 1440;
+            if (panel_off < -720) panel_off += 1440;
+            mins = mins - iso_off + panel_off;
+            mins = ((mins % 1440) + 1440) % 1440;
+            snprintf(main_s, sizeof(main_s), "%02d:%02d", mins / 60, mins % 60);
+            ESP_LOGI("sun", "%s: %s -> %s (iso_off %d panel_off %d)", label, iso.c_str(), main_s, iso_off, panel_off);
+          }
         } else switch (p) {
           case 0: { label = "AI CREDITS LEFT";
             // last known value restored from flash is shown until HA pushes a fresh state
