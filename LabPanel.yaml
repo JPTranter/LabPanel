@@ -10,6 +10,7 @@ substitutions:
   device_friendly_name: LabPanel
   # Site-specific values live in the gitignored secrets.yaml (example: secrets.yaml.example)
   ha_base: !secret ha_base                      # HA host:port for /local/labpanel/* files
+  ent_uv: !secret ent_uv
   ent_sunrise: !secret ent_sunrise
   ent_sunset: !secret ent_sunset
   ent_weather: !secret ent_weather              # weather condition text sensor
@@ -1004,14 +1005,17 @@ display:
           case 10: label = "DEW POINT";
             if (id(s_dew).has_state()) deg1(id(s_dew).state); break;
           case 11: label = "UV MAX TODAY";
-            // cloud-adjusted forecast peak from the feed (Open-Meteo); the HA BoM sensor forecasts
-            // clear-sky UV (13 on a 95 %-cloud day) so it is no longer used here
-            if (id(g_uv_max) > 0.0f) {
-              float v = id(g_uv_max);
+            // BoM forecast peak from HA (the value shown on the BoM website / app); the
+            // cloud-adjusted Open-Meteo feed value is kept only as a fallback
+            {
+              float v = id(s_uv_ha).has_state() ? id(s_uv_ha).state : id(g_uv_max);
+              if (v > 0.0f) {
+                ESP_LOGI("uv", "UV MAX %.1f (ha %d, feed %.1f)", v, (int) id(s_uv_ha).has_state(), id(g_uv_max));
               if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
               else snprintf(main_s, sizeof(main_s), "%.1f", v);
-              if (v >= 8.0f) warn_flag = true;
-              if (v >= 11.0f) crit_flag = true;
+                if (v >= 8.0f) warn_flag = true;
+                if (v >= 11.0f) crit_flag = true;
+              }
             }
             break;
           case 12: label = "RAIN CHANCE";
@@ -1700,6 +1704,10 @@ interval:
 
 # ── Data: Home Assistant sensors (pushed over the native API) ────────────────
 sensor:
+  - platform: homeassistant
+    id: s_uv_ha
+    name: UV max index (BoM)
+    entity_id: ${ent_uv}
   - platform: homeassistant
     id: s_credits
     entity_id: ${ent_credits}
