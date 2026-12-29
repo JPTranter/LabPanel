@@ -1195,7 +1195,7 @@ display:
         it.get_text_bounds(0, 0, label, id(f_lbl2), TextAlign::BASELINE_LEFT, &sbx, &sby, &sbw, &sbh);
         int lx = has_icon ? 52 : 16;
         // keep clear of the trend text (markets) and of the stale tag (STALE / !) top-right
-        int max_right = (jp >= 4 && p >= 20) ? 194 : (stale ? 236 : 294);
+        int max_right = (jp >= 4 && p >= 20) ? 194 : ((jp >= 4 && p == 13 && !stale) ? 190 : (stale ? 236 : 294));
         bool small_l = (lx + lbw > max_right);
         int ink_top = small_l ? 12 : 8;               // same label ink top as before
         int lab_by = small_l ? sby : lby;
