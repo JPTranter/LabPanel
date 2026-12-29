@@ -1286,6 +1286,19 @@ display:
             it.filled_rectangle(16, 153, fillw, 5, fillc);
         }
 
+        // Air quality rating badge (top-right, AIR PM2.5 page): green GOOD <= 12, amber FAIR
+        // 12-35, red POOR > 35 ug/m3 (WHO/EPA 24 h PM2.5 bands). Hidden while STALE is shown.
+        if (jp >= 4 && p == 13 && !stale) {
+          float pm = id(g_air_pm);
+          const char *rt = pm <= 12.0f ? "GOOD" : (pm <= 35.0f ? "FAIR" : "POOR");
+          Color rc = pm <= 12.0f ? Color(74, 222, 128) : (pm <= 35.0f ? c_warn : c_crit);
+          int rbx, rby, rbw, rbh;
+          it.get_text_bounds(0, 0, rt, id(f_lbl2), TextAlign::BASELINE_LEFT, &rbx, &rby, &rbw, &rbh);
+          int rx = 312 - rbw;                       // text right edge
+          it.filled_rectangle(rx - 14, 18, 10, 10, rc);   // coloured dot
+          it.printf(rx, 10, id(f_lbl2), rc, TextAlign::TOP_RIGHT, "%s", rt);
+        }
+
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review).
         // AUD->USD (page 20) carries the same trend-vs-previous-day arrow as the metals and BTC.
         if (p >= 20 && p <= 24) {
