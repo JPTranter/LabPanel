@@ -254,6 +254,7 @@ sensor and the usual ESPHome diagnostics.
 | `tools/img2raw.py` | standalone JPEG ↔ RGB565 converter (`encode` / `decode` / `info`) |
 | `tools/gen_*_icons.py` | NB3 sprite generators and header writers |
 | `docs/METRICS.md` | every page: source, format, thresholds, stale limits, animations, LED scenes |
+| `docs/lessons/LESSONS_LEARNT.md` | project lessons: BoM sources, UTC timestamps, enclosure/drawing rules |
 | `hardware/` | reference photos/dimensions of the board |
 | `feed/` | local state/output of the feed scripts (gitignored) |
 
