@@ -1004,15 +1004,19 @@ display:
             if (id(s_humidity).has_state()) { av = id(s_humidity).state; pct(av); } break;
           case 10: label = "DEW POINT";
             if (id(s_dew).has_state()) deg1(id(s_dew).state); break;
-          case 11: label = "UV MAX TODAY";
-            // BoM forecast peak from HA (the value shown on the BoM website / app); the
-            // cloud-adjusted Open-Meteo feed value is kept only as a fallback
+          case 11: label = "UV BOM/SKY MAX";
+            // Both UV forecast peaks on one page: BoM (gold standard, clear-sky, from HA) as the
+            // main value, and the cloud-adjusted sky value (Open-Meteo feed) as the small suffix.
             {
-              float v = id(s_uv_ha).has_state() ? id(s_uv_ha).state : id(g_uv_max);
+              float bom = id(s_uv_ha).has_state() ? id(s_uv_ha).state : 0.0f;
+              float sky = id(g_uv_max);
+              float v = bom > 0.0f ? bom : sky;          // main falls back to sky if HA is absent
               if (v > 0.0f) {
-                ESP_LOGI("uv", "UV MAX %.1f (ha %d, feed %.1f)", v, (int) id(s_uv_ha).has_state(), id(g_uv_max));
-              if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
-              else snprintf(main_s, sizeof(main_s), "%.1f", v);
+                ESP_LOGI("uv", "UV BOM %.1f / SKY %.1f (ha %d)", bom, sky, (int) id(s_uv_ha).has_state());
+                if (fabsf(v - roundf(v)) < 0.05f) snprintf(main_s, sizeof(main_s), "%.0f", v);
+                else snprintf(main_s, sizeof(main_s), "%.1f", v);
+                if (bom > 0.0f && sky > 0.0f)
+                  snprintf(suf_s, sizeof(suf_s), "/ %.1f", sky);
                 if (v >= 8.0f) warn_flag = true;
                 if (v >= 11.0f) crit_flag = true;
               }
