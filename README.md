@@ -84,36 +84,35 @@ anniversary if configured (see *Private personal dates*).
 
 One button on GPIO9:
 
-| Action | On a normal page | Inside the Brightness UI |
+| Action | On a normal page | Inside the Settings UI |
 |---|---|---|
-| Click | next page (restarts the 6 s timer) | toggle the selected row (LCD ⇄ LED) |
-| Double click | jump to the clock page (page 0) | **save both values and return** to the page |
+| Click | next page (restarts the 6 s timer) | cycle the selected row (LCD → LED → DIM → SHOW → HIDE) |
+| Double click | jump to the clock page (page 0) | **save all values and return** to the page |
 | Triple click | ask Home Assistant to refresh the data now | ignored |
-| Hold (≥ 0.6 s) | **open the Brightness UI** | ramp the selected value in 5 % steps every 220 ms |
+| Hold (≥ 0.6 s) | **open the Settings UI** | ramp the selected value every 220 ms (5 % steps, or 30 min for SHOW/HIDE) |
 
-### Changing the brightness (Brightness UI)
+### Settings UI (brightness, night dim, day window)
 
-1. **Hold the button** on any page for about half a second. The `BRIGHTNESS` screen opens with
-   two rows. The very first time (and then as a reminder after 1 hour, after 2 hours, and
-   thereafter at most once a day) a short help page appears first — `HOLD = CHANGE VALUE`,
-   `CLICK = PICK LCD / LED`, `2X CLICK = SAVE + EXIT`; a single click clears it. The schedule is
-   stored in flash, so reboots do not reset it.
-   - **LCD** — the screen backlight, 0–100 % (Waveshare notes warn that >50 % for long periods can
-     stress the panel; the default stays 30 %).
+1. **Hold the button** on any page for about half a second. The `SETTINGS` screen opens with
+   five rows. The first time (then as a reminder after 1 hour, after 2 hours, and thereafter at
+   most once a day) a short help page appears first — `HOLD = CHANGE VALUE`,
+   `CLICK = PICK ROW`, `2X CLICK = SAVE + EXIT`; a single click clears it.
+   - **LCD** — the screen backlight, 0–100 % (default 30 %).
    - **LED** — the RGB status LED brightness, 0–100 %.
-2. **Click** to select the row you want (the highlighted row is the one that changes).
-3. **Hold** the button: the number steps up or down by 5 % every ~0.2 s while you keep holding
-   and stops when you let go. It stops at the extremes (0 % / 100 % — no bounce/wrap); the next
-   hold reverses the direction. The screen brightness or the LED changes live as the number moves. Values always snap
-   to multiples of 5 % (5, 10, 15 …).
-4. While the Brightness UI is open the LED runs a **rainbow breathing cycle** at the LED level
-   (even at night), so you can see the LED value change — also while you are editing LCD.
-5. **Double click** to save and go back to the pages. Both values are stored in flash and
-   restored after a power cycle or reset (30 % LCD and 20 % LED on a fresh device).
+   - **DIM** — the screen brightness used between HIDE and SHOW, 0–100 % (default 5 %).
+   - **SHOW** — start of the screen-on day window (default 09:00, 30 min steps).
+   - **HIDE** — end of the screen-on window (default 23:00, 30 min steps).
+2. **Click** to select the row; **hold** to change it (5 % steps for LCD/LED/DIM, 30 min steps
+   for SHOW/HIDE). Values stop at their limits; the next hold reverses direction.
+3. Between **HIDE and SHOW** the screen runs at the **DIM** brightness and the RGB LED is off.
+   While the Settings UI is open the screen runs at the normal LCD brightness.
+4. While the Settings UI is open the LED runs a **rainbow breathing cycle** at the LED level.
+5. **Double click** to save and go back. All five values are stored in flash and restored after
+   a power cycle or reset.
 
 ### The RGB status LED
 
-Off 22:00–07:00 (outside the Brightness UI). Otherwise it plays a scene per page at your LED
+Off between the HIDE and SHOW times (default 23:00–09:00, outside the Settings UI). Otherwise it plays a scene per page at your LED
 level, with this priority: special-day choreography → critical alert → button flash → HA link
 lost → page scene.
 

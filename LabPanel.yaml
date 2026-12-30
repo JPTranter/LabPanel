@@ -490,6 +490,23 @@ globals:
   - id: g_ui_sel
     type: int
     initial_value: "0"
+  # Settings: day window (Show/Hide, minutes since midnight) + night LCD dim level.
+  # Between Hide and Show the LED is off and the LCD runs at g_dim.
+  - id: g_show_min
+    type: int
+    restore_value: true
+    initial_value: "540"      # 09:00
+  - id: g_hide_min
+    type: int
+    restore_value: true
+    initial_value: "1380"     # 23:00
+  - id: g_dim
+    type: float
+    restore_value: true
+    initial_value: "0.05"     # 5 %
+  - id: g_lcd_applied
+    type: int
+    initial_value: "-1"       # last applied LCD brightness x1000
   # Brightness-UI help reminder: shown on first open, then after 1 h, then 2 h, then at most once
   # a day. Count + last-show epoch are flash-restored so reboots do not reset the schedule.
   - id: g_help_show
@@ -680,10 +697,8 @@ binary_sensor:
                 auto lc = id(led_level).make_call();
                 lc.set_value(id(led_level).state);
                 lc.perform();
-                auto call = id(backlight).turn_on();
-                call.set_brightness(id(g_bl));
-                call.perform();
                 id(g_ui_mode) = 0;
+                id(g_lcd_applied) = -1;       // the 1 s day/night interval applies dim or g_bl
                 id(g_help_show) = 0;
                 id(last_adv_ms) = millis();
                 id(led_fx_mode) = 2;
@@ -710,9 +725,12 @@ binary_sensor:
                   ESP_LOGI("btn", "brightness help closed");
                   return;
                 }
-                // toggle LCD / LED selection
-                id(g_ui_sel) = 1 - id(g_ui_sel);
-                ESP_LOGI("btn", "brightness select %s", id(g_ui_sel) == 0 ? "LCD" : "LED");
+                // cycle LCD / LED / DIM / SHOW / HIDE
+                id(g_ui_sel) = (id(g_ui_sel) + 1) % 5;
+                {
+                  const char *nm[5] = {"LCD", "LED", "DIM", "SHOW", "HIDE"};
+                  ESP_LOGI("btn", "settings select %s", nm[id(g_ui_sel)]);
+                }
                 return;
               }
               int n = lp_total_pages(0);
@@ -760,34 +778,37 @@ display:
 
       it.fill(bg);
 
-      // Brightness UI (opened by holding the button on any page): two rows, LCD and LED.
-      // Click toggles the selected row; hold ramps the selected value in 5 % steps; double
-      // click saves and returns to the running page.
+      // SETTINGS UI (opened by holding the button on any page): five rows - LCD, LED,
+      // DIM (night LCD level), SHOW and HIDE (day window, 30 min steps).
+      // Click cycles the row; hold ramps the value; double click saves and returns.
       if (id(g_ui_mode) == 1) {
         Color ui_sel_c(255, 214, 102), ui_dim(148, 163, 184), ui_box(45, 55, 72);
         it.filled_rectangle(0, 0, 6, 172, ui_sel_c);
-        it.printf(16, 6, id(f_label), ui_dim, TextAlign::TOP_LEFT, "BRIGHTNESS");
+        it.printf(16, 4, id(f_label), ui_dim, TextAlign::TOP_LEFT, "SETTINGS");
         if (id(g_help_show)) {
-          // first-use help; the next single click clears it (and does not change the selection)
-          it.printf(16, 50, id(f_lbl2), fg, TextAlign::TOP_LEFT, "HOLD = CHANGE VALUE");
-          it.printf(16, 80, id(f_lbl2), fg, TextAlign::TOP_LEFT, "CLICK = PICK LCD / LED");
-          it.printf(16, 110, id(f_lbl2), fg, TextAlign::TOP_LEFT, "2X CLICK = SAVE + EXIT");
-          it.printf(16, 142, id(f_lbl2), ui_sel_c, TextAlign::TOP_LEFT, "CLICK TO CLOSE HELP");
+          it.printf(16, 48, id(f_lbl2), fg, TextAlign::TOP_LEFT, "HOLD = CHANGE VALUE");
+          it.printf(16, 78, id(f_lbl2), fg, TextAlign::TOP_LEFT, "CLICK = PICK ROW");
+          it.printf(16, 108, id(f_lbl2), fg, TextAlign::TOP_LEFT, "2X CLICK = SAVE + EXIT");
+          it.printf(16, 140, id(f_lbl2), ui_sel_c, TextAlign::TOP_LEFT, "CLICK TO CLOSE HELP");
           return;
         }
-        int lcd_pct = (int) lroundf(id(g_bl) * 100.0f);
-        int led_pct = (int) lroundf(id(led_level).state);
-        char ub[8];
-        // row 0: LCD (display backlight)
-        if (id(g_ui_sel) == 0) it.filled_rectangle(10, 42, 300, 58, ui_box);
-        it.printf(20, 58, id(f_label), id(g_ui_sel) == 0 ? ui_sel_c : ui_dim, TextAlign::TOP_LEFT, "LCD");
-        snprintf(ub, sizeof(ub), "%d%%", lcd_pct);
-        it.printf(300, 40, id(f_value3), id(g_ui_sel) == 0 ? fg : ui_dim, TextAlign::TOP_RIGHT, "%s", ub);
-        // row 1: LED (RGB status LED level)
-        if (id(g_ui_sel) == 1) it.filled_rectangle(10, 104, 300, 58, ui_box);
-        it.printf(20, 120, id(f_label), id(g_ui_sel) == 1 ? ui_sel_c : ui_dim, TextAlign::TOP_LEFT, "LED");
-        snprintf(ub, sizeof(ub), "%d%%", led_pct);
-        it.printf(300, 102, id(f_value3), id(g_ui_sel) == 1 ? fg : ui_dim, TextAlign::TOP_RIGHT, "%s", ub);
+        const char *row_lbl[5] = {"LCD", "LED", "DIM", "SHOW", "HIDE"};
+        char rv[8];
+        for (int r = 0; r < 5; r++) {
+          int ry = 28 + r * 28;
+          bool sel = (id(g_ui_sel) == r);
+          Color rc = sel ? ui_sel_c : ui_dim;
+          if (sel) it.filled_rectangle(10, ry - 2, 300, 27, ui_box);
+          if (r <= 2) {
+            float fv = r == 0 ? id(g_bl) * 100.0f : (r == 1 ? id(led_level).state : id(g_dim) * 100.0f);
+            snprintf(rv, sizeof(rv), "%d%%", (int) lroundf(fv));
+          } else {
+            int mm = r == 3 ? id(g_show_min) : id(g_hide_min);
+            snprintf(rv, sizeof(rv), "%02d:%02d", mm / 60, mm % 60);
+          }
+          it.printf(20, ry, id(f_lbl2), rc, TextAlign::TOP_LEFT, "%s", row_lbl[r]);
+          it.printf(306, ry, id(f_lbl2), sel ? fg : ui_dim, TextAlign::TOP_RIGHT, "%s", rv);
+        }
         return;
       }
 
@@ -1463,8 +1484,7 @@ interval:
                   // every step lands on a multiple of 5 %: target = nearest 5 % of (current +/- 5)
                   auto snap5 = [](float v) { return roundf(v / 5.0f) * 5.0f; };
                   if (id(g_ui_sel) == 0) {
-                    // LCD backlight 0-100 % (the owner asked for full range; Waveshare's notes
-                    // warn about running above ~50 % for long periods)
+                    // LCD backlight 0-100 %
                     float tgt = snap5(id(g_bl) * 100.0f + id(g_btn_dir) * 5.0f);
                     if (tgt > 100.0f) tgt = 100.0f;
                     else if (tgt < 0.0f) tgt = 0.0f;
@@ -1473,7 +1493,7 @@ interval:
                     auto call = id(backlight).turn_on();
                     call.set_brightness(nb);
                     call.perform();
-                  } else {
+                  } else if (id(g_ui_sel) == 1) {
                     // LED 0-100 %; values stop at the extremes while held (no bounce/wrap)
                     float tgt = snap5(id(led_level).state + id(g_btn_dir) * 5.0f);
                     if (tgt > 100.0f) tgt = 100.0f;
@@ -1481,10 +1501,27 @@ interval:
                     auto lc = id(led_level).make_call();
                     lc.set_value(tgt);
                     lc.perform();
+                  } else if (id(g_ui_sel) == 2) {
+                    // DIM (night LCD level) 0-100 % in 5 % steps; applied live so it is visible
+                    float tgt = snap5(id(g_dim) * 100.0f + id(g_btn_dir) * 5.0f);
+                    if (tgt > 100.0f) tgt = 100.0f;
+                    else if (tgt < 0.0f) tgt = 0.0f;
+                    id(g_dim) = tgt / 100.0f;
+                    id(g_lcd_applied) = -1;          // force the 1 s interval to re-apply
+                  } else {
+                    // SHOW / HIDE time in 30 min steps, clamped 00:00 .. 23:30
+                    int cur = id(g_ui_sel) == 3 ? id(g_show_min) : id(g_hide_min);
+                    int tgt = (int) (roundf(cur / 30.0f) * 30.0f) + id(g_btn_dir) * 30;
+                    if (tgt > 1410) tgt = 1410;
+                    else if (tgt < 0) tgt = 0;
+                    if (id(g_ui_sel) == 3) id(g_show_min) = tgt;
+                    else id(g_hide_min) = tgt;
+                    id(g_lcd_applied) = -1;
                   }
                   id(lcd).update();
-                  ESP_LOGI("btn", "%s %.0f%%", id(g_ui_sel) == 0 ? "LCD" : "LED",
-                           id(g_ui_sel) == 0 ? id(g_bl) * 100.0f : id(led_level).state);
+                  ESP_LOGI("btn", "settings sel %d: show %02d:%02d hide %02d:%02d dim %.0f%%",
+                           (int) id(g_ui_sel), id(g_show_min) / 60, id(g_show_min) % 60,
+                           id(g_hide_min) / 60, id(g_hide_min) % 60, id(g_dim) * 100.0f);
                 }
               }
             }
@@ -1494,6 +1531,26 @@ interval:
             }
             id(g_btn_press) = 0;
             id(g_btn_ramped) = 0;
+          }
+  # Day / night LCD brightness: between HIDE and SHOW the LCD runs at the DIM level.
+  # While the SETTINGS UI is open the LCD runs at the normal LCD level so it stays readable.
+  - interval: 1s
+    then:
+      - lambda: |-
+          auto t = id(ha_time).now();
+          if (!t.is_valid()) { ESP_LOGW("day", "time not valid yet"); return; }
+          int mins = t.hour * 60 + t.minute;
+          bool night = id(g_show_min) <= id(g_hide_min)
+                     ? (mins < id(g_show_min) || mins >= id(g_hide_min))
+                     : (mins >= id(g_hide_min) && mins < id(g_show_min));
+          float want = (id(g_ui_mode) == 1 || !night) ? id(g_bl) : id(g_dim);
+          int key = (int) lroundf(want * 1000.0f);
+          if (key != id(g_lcd_applied)) {
+            id(g_lcd_applied) = key;
+            auto call = id(backlight).turn_on();
+            call.set_brightness(want);
+            call.perform();
+            ESP_LOGI("day", "LCD %.0f%% (%s)", want * 100.0f, night ? "night/dim" : "day");
           }
   # RGB status lamp: festive effect on a special day, else status colours
   - interval: 150ms
@@ -1521,9 +1578,16 @@ interval:
           // (non-metric pages) so it is actually seen; metric pages keep their group scenes
           bool occ_page = (off_g == 1 && (pg_top == 1 || pg_top == 0));
 
-          if ((hour >= 22 || hour < 7) && id(g_ui_mode) == 0) {
-            id(rgb_led).turn_off().perform();
-            return;
+          // Between HIDE and SHOW the LED is off (configurable window, default 23:00-09:00)
+          if (t.is_valid() && id(g_ui_mode) == 0) {
+            int mins = t.hour * 60 + t.minute;
+            bool night = id(g_show_min) <= id(g_hide_min)
+                       ? (mins < id(g_show_min) || mins >= id(g_hide_min))
+                       : (mins >= id(g_hide_min) && mins < id(g_show_min));
+            if (night) {
+              id(rgb_led).turn_off().perform();
+              return;
+            }
           }
 
           // Brightness UI: the LED always runs a rainbow breathing cycle, whatever row is being
