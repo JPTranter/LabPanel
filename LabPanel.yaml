@@ -1314,10 +1314,13 @@ display:
           const char *rt = pm <= 12.0f ? "GOOD" : (pm <= 35.0f ? "FAIR" : "POOR");
           Color rc = pm <= 12.0f ? Color(74, 222, 128) : (pm <= 35.0f ? c_warn : c_crit);
           int rbx, rby, rbw, rbh;
+          // measure the VISIBLE ink box and place the lettering by its left edge so its right
+          // edge lands exactly on x=314 (TOP_RIGHT uses the advance width and leaves a gap)
           it.get_text_bounds(0, 0, rt, id(f_lbl2), TextAlign::BASELINE_LEFT, &rbx, &rby, &rbw, &rbh);
-          int rx = 314 - rbw;                       // text flush to the far right edge
-          it.filled_rectangle(rx - 14, 18, 10, 10, rc);   // coloured dot
-          it.printf(rx, 10, id(f_lbl2), rc, TextAlign::TOP_RIGHT, "%s", rt);
+          int ry = 10 - rby;                        // baseline that puts the ink top at y=10
+          int rx = 314 - rbw - rbx;                 // BASELINE_LEFT x so ink right edge = 314
+          it.filled_rectangle(rx - 12, 10 + rbh / 2 - 5, 10, 10, rc);   // dot left of the word
+          it.printf(rx, ry, id(f_lbl2), rc, TextAlign::BASELINE_LEFT, "%s", rt);
         }
 
         // Market trend: 24 px triangle + signed percent next to the label (Claude/Gemini review).
