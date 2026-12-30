@@ -1319,7 +1319,6 @@ display:
           it.get_text_bounds(0, 0, rt, id(f_lbl2), TextAlign::BASELINE_LEFT, &rbx, &rby, &rbw, &rbh);
           int ry = 10 - rby;                        // baseline that puts the ink top at y=10
           int rx = 314 - rbw - rbx;                 // BASELINE_LEFT x so ink right edge = 314
-          it.filled_rectangle(rx - 12, 10 + rbh / 2 - 5, 10, 10, rc);   // dot left of the word
           it.printf(rx, ry, id(f_lbl2), rc, TextAlign::BASELINE_LEFT, "%s", rt);
         }
 
